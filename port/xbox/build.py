@@ -163,6 +163,11 @@ COLD_GAME_DIRS = (
 # map families and HaloMD's names, the zlib's and the tunnel's unused
 # constants, about 16 KB
 PORT_DATA_FLAGS = ["-fdata-sections"]
+# the zlib the game's tree carries (the cache files' decompression) is a
+# library, not the decomp's code, so its globals need no neighbors either:
+# built with PORT_DATA_FLAGS, its compressor (deflate.c, trees.c), which the
+# console never calls, is left out with the tables that held it in (20 KB)
+GAME_LIBRARY_DIRS = ("source/memory/zlib/",)
 COLD_SOURCES = (
     "console_link.c", "qrcodegen.c", "xbox_console_link.c",
     "xbox_claim.c", "xbox_claim_run.c", "xbox_config.c", "xbox_coop_name.c", "xbox_cpu.c", "xbox_direct_join.c",
@@ -525,6 +530,8 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     # (the game's -Os directories, only when asked for: COLD_GAME_DIRS)
     os_game_dirs = getattr(sln.args, "xbox_os_game_dirs", False)
     for source, flags in port.game_units(sln, config):
+        if port.game_relative(source).startswith(GAME_LIBRARY_DIRS):
+            flags = [*flags, *PORT_DATA_FLAGS]
         # (the script console is not the console's: telnet_console.h)
         if port.game_relative(source) == "source/networking/telnet_console.c":
             continue
