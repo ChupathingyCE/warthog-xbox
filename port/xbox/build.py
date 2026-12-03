@@ -284,6 +284,12 @@ XBOX_PORT_GAME_SOURCES = [
     # and OpenSauce's module only where the tag validator checks its layout,
     # so the console reads a map as it did before
     "spv3_mode.c", "opensauce_map.c",
+    # what kind of map is loaded, decided once as it opens (map_kind_*,
+    # which the loader and the features ask): the game's since #2259
+    "map_kind.c",
+    # Chimera's list of Custom Edition maps made for Halo PC's look
+    # (ce_gearbox_maps_*, which the loader and the HUD ask)
+    "ce_gearbox_maps.c",
     # the host's checks of its players (line of sight, evidence, conduct
     # rules), which the network code asks: the game's since #689 and #694
     "conduct_rules.c", "host_evidence.c", "line_of_sight.c",
