@@ -201,10 +201,11 @@ once. The original Xbox starts at `"xbox"`, the original game's look.
 `"chupathingy"` adds the panel behind the scoreboard. `"performance"` keeps
 the Xbox look and draws below the Xbox's own:
 
-- No decals, shadows only close up, a late frame shown at once
-  (`present_mode = "adaptive"`, with a tear), and, outside online games, 2
-  dynamic lights with 1 with shine, 512 particles with every other loose
-  one drawn, and no grass, rain or snow.
+- No decals, shadows only close up, and, outside online games, 2 dynamic
+  lights with 1 with shine, 512 particles with every other loose one drawn,
+  and no grass, rain or snow.
+- Frames still wait for the TV (`present_mode` stays `"vblank"`): with
+  `"adaptive"` the Xbox held frames for seconds when joining online games.
 - Contrails and lens flares are always drawn, and no preset leaves out
   players, AI, vehicles, shots or grenades.
 - Online, nobody sees less than the Xbox shows them: the lights stay at 8
