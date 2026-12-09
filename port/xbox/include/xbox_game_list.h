@@ -114,6 +114,10 @@ struct game_list_game
 	short players;
 	short maximum_players;
 	unsigned short version;
+	/* 1 when its host speaks Delta (the line's protocol field, "delta"): the
+	host's advertisement then decides on joining, whatever version it
+	announces (the game's game_list_rules.h) */
+	unsigned char delta;
 };
 
 struct game_list
@@ -161,8 +165,11 @@ const char *game_list_state_name(const char *state);
 campaign level), which the console does not play */
 int game_list_is_coop(const struct game_list_game *game);
 /* the games in the screen's order (most players first, then by name), co-op
-games left out, as indices into list->games in order; their count */
-int game_list_order(const struct game_list *list, unsigned char *order);
+games left out, and those joinable says no to when it is not NULL (the games
+this build can't join: xbox_browser_screen.c), as indices into
+list->games in order; their count */
+int game_list_order(const struct game_list *list, unsigned char *order,
+	int (*joinable)(const struct game_list_game *game));
 
 /* ---------- the fetch (xbox_game_list_fetch.c) */
 

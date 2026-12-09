@@ -40,7 +40,7 @@ SRC=port/xbox/src
 mkdir -p "$OUT"
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_parse.c -o "$OUT/parse.o"
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_text.c -o "$OUT/text.o"
-$CC -Wall -Wextra $SAN port/xbox/tests/game_list_test.c "$OUT/parse.o" "$OUT/text.o" -o "$OUT/game_list_test"
+$CC -Wall -Wextra $SAN -I$G/port/linux/src port/xbox/tests/game_list_test.c "$OUT/parse.o" "$OUT/text.o" -o "$OUT/game_list_test"
 "$OUT/game_list_test" 200000
 # (every build asks the list for the games of up to its own players: a
 # stock build of 16 too, or it gets games of 32 it would leave)
