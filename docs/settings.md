@@ -59,7 +59,7 @@ them. Put the same settings in `config.toml`.
 | `display.specular_light_limit` | `2` | Of those lights, the most that also add their shine. `0` is no limit. Online it never goes under 2. |
 | `display.particle_limit` | `1024` | The most particles alive at once: sparks, smoke, casings and debris. 1024 is the console's most, as the original game had. Lower makes room by letting the oldest go. Online it stays at 1024. |
 
-## Performance presets (`[tuning]`)
+## Preset and performance knobs (`[tuning]`)
 
 Every setting here changes only what is drawn, never how the game plays.
 Leave them alone and the game draws as it always has. A key you set
@@ -67,7 +67,7 @@ yourself wins over the preset.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `tuning.preset` | `"retail"` | `"retail"` changes nothing. `"lan-party"`, for big online games: `effects = "reduced"`, `shadow_pixels = 60`, `object_cull_pixels = 4`, `present_mode = "adaptive"`, and no change to the lights. `"potato"`: 2 lights, 1 with shine, 512 particles, `particle_thinning = 2`, `effects = "minimal"`, `shadow_pixels = 120`, `object_cull_pixels = 8`, `present_mode = "adaptive"`. Online the lights stay at 8 and 2 with shine, the particles at 1024, and the grass and weather stay. |
+| `display.preset` | `"xbox"` | `"xbox"` is the original game's look. `"chupathingy"` adds the panel behind the scoreboard. `"performance"` keeps the Xbox look and turns the drawing down: 2 lights, 1 with shine, 512 particles, `particle_thinning = 2`, `effects = "minimal"`, `shadow_pixels = 120`, `object_cull_pixels = 8`, `present_mode = "adaptive"`. Online the lights stay at 8 and 2 with shine, the particles at 1024, and the grass and weather stay. Until v0.9.3 this was `display.look` and `tuning.preset`: an older file's are changed once (`"potato"` is `"performance"`, every value staying what it was; `"lan-party"` and `"retail"` are taken out, and the knobs `"lan-party"` set go back to the preset's). |
 | `tuning.present_mode` | `"vblank"` | `"vblank"` waits for the TV before every frame. `"adaptive"` shows a frame that missed it at once, with a tear. Read at start. |
 | `tuning.effects` | `"full"` | `"reduced"` leaves out the shine of lights, metal and water, the reflections and the grass. `"minimal"` also leaves out decals, rain and snow. Contrails and lens flares are always drawn. Online the grass, rain and snow stay. |
 | `tuning.shadow_pixels` | `30` | How big an object must look, in pixels across, to cast a shadow, from 30 to 400. 30 is the original game's. Higher keeps only near shadows. |
@@ -91,7 +91,7 @@ The README has every knob, with what it costs.
 | `display.follow_camera` | `"off"` | After you die, watch a living player, where the host allows it. `"long_waits"` does it only on a long respawn wait. `"always"` does it every time. |
 | `display.follow_camera_after` | `5.0` | For `"long_waits"`: how many seconds make a long wait. |
 | `display.scoreboard_team_layout` | `"teams"` | `"teams"` gives each team a column. `"score"` lists everyone by score. |
-| `display.scoreboard_background` | `true` | Draws a panel behind the scoreboard. |
+| `display.scoreboard_background` | `false` | Draws a panel behind the scoreboard. `display.preset = "chupathingy"` turns it on. |
 | `display.scoreboard_background_color` | `"16, 16, 16, 150"` | The panel's color, as red, green, blue and alpha, each 0 to 255. |
 | `display.show_quit_players` | `true` | Keeps players who quit on the scoreboard. |
 | `display.server_messages` | `true` | Shows a Chupathingy server's notices. On the Xbox they appear as chat lines. |
