@@ -108,8 +108,11 @@ for you, `config.toml` included (see "Building it yourself").
 
 - **No movies.** The intro and other Bink videos are skipped.
 - **The loading screen doesn't animate.**
-- **No hosting for PC players over the internet**, and no online co-op.
-  Co-op games are left out of the console's lists.
+- **No hosting for PC players over the internet.**
+- **Network co-op is new and capped at 4 players.** Host it from
+  Multiplayer > ONLINE CO-OP, or join a co-op game from System Link or
+  ONLINE GAMES. The console hosts 4 players at most, and leaves a co-op game
+  that grows past 4. It still needs testing on a stock 64 MB console.
 - **Widescreen is opt-in.** The game is 4:3 by default, as the retail game
   was: that is the sharpest picture. For widescreen, set
   `display.widescreen = "dashboard"` in `config.toml` and Widescreen in the
@@ -230,7 +233,7 @@ the game):
 | `display.dynamic_light_limit` | `8`; 0 to 128 (0: no limit) | `2` | Drawing. Each dynamic light redraws the level it reaches twice; in a big firefight most of the GPU's time. Never under 8 in a network game, so on the consoles (whose default is 8) it cuts only outside one. |
 | `display.specular_light_limit` | `2`; 0 to 128 (0: no limit) | `1` | Drawing. The shine pass of near lights, the costliest pass in a firefight. Never under 2 in a network game. |
 | `display.particle_limit` | `1024`; 0 to 1024 (0: no limit) | `512` | CPU and drawing: each particle alive is moved, tested against the level and drawn. Never under 1024 in a network game, so on the original Xbox (whose most is 1024) it cuts only outside one. |
-| `tuning.present_mode` | `vblank`; `vblank` or `adaptive` | `adaptive` | Waiting, not work: "adaptive" shows a late frame at once, with a tear, instead of a refresh later. |
+| `tuning.present_mode` | `vblank`; `vblank` or `adaptive` | nothing | Waiting, not work: "adaptive" shows a late frame at once, with a tear, instead of a refresh later. |
 | `tuning.particle_thinning` | `1`; 1 to 4 | `2` | Drawing: fewer sprites of loose particles; each is still moved and counted as before. In a network game only past the Xbox's 1024. |
 | `tuning.effects` | `full`; `full` or `reduced` or `minimal` | `minimal` | Drawing: "reduced" skips the shine, reflection and grass passes; "minimal" also decals and weather. Lens flares and contrails are always drawn; a network game keeps the grass and weather too. |
 | `tuning.shadow_pixels` | `30`; 30 to 400 | `120` | Drawing: each object's shadow redraws the level under it; an object too small for one is not lit for it either. |

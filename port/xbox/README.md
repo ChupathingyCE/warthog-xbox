@@ -505,9 +505,10 @@ play. The game is on wire `chupa-44a`: it joins hosts of network versions 11
 through 44 (OpenCE's current one), the range the signed legacy table gives.
 Custom Edition maps play on a 128 MB console and, experimentally, on a
 64 MB one (`docs/custom-edition.md`).
-Network co-op is not built for the console (`game/xbox_coop.c`): co-op
-games are left out of its lists, and a game that turns co-op is left with
-a message. Known:
+Network co-op plays on the console, 4 players at most (`game/xbox_coop.c`):
+Multiplayer > ONLINE CO-OP hosts a campaign level, and System Link and ONLINE
+GAMES list co-op games with room for the console. A co-op game that grows
+past 4 players is left with a message. Known:
 
 - There is no Bink video (the movies are skipped).
 - The loading screen doesn't animate: the desktop's `loading_screen_step_due()`
