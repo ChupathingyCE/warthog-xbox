@@ -198,10 +198,11 @@ once. The original Xbox starts at `"xbox"`, the original game's look.
 `"chupathingy"` adds the panel behind the scoreboard. `"performance"` keeps
 the Xbox look and draws below the Xbox's own:
 
-- No decals, shadows only close up, a late frame shown at once
-  (`present_mode = "adaptive"`, with a tear), and, outside online games, 2
-  dynamic lights with 1 with shine, 512 particles with every other loose
-  one drawn, and no grass, rain or snow.
+- No decals, shadows only close up, and, outside online games, 2 dynamic
+  lights with 1 with shine, 512 particles with every other loose one drawn,
+  and no grass, rain or snow.
+- Frames still wait for the TV (`present_mode` stays `"vblank"`): with
+  `"adaptive"` the Xbox held frames for seconds when joining online games.
 - Contrails and lens flares are always drawn, and no preset leaves out
   players, AI, vehicles, shots or grenades.
 - Online, nobody sees less than the Xbox shows them: the lights stay at 8
@@ -230,7 +231,7 @@ the game):
 | `display.dynamic_light_limit` | `8`; 0 to 128 (0: no limit) | `2` | Drawing. Each dynamic light redraws the level it reaches twice; in a big firefight most of the GPU's time. Never under 8 in a network game, so on the consoles (whose default is 8) it cuts only outside one. |
 | `display.specular_light_limit` | `2`; 0 to 128 (0: no limit) | `1` | Drawing. The shine pass of near lights, the costliest pass in a firefight. Never under 2 in a network game. |
 | `display.particle_limit` | `1024`; 0 to 1024 (0: no limit) | `512` | CPU and drawing: each particle alive is moved, tested against the level and drawn. Never under 1024 in a network game, so on the original Xbox (whose most is 1024) it cuts only outside one. |
-| `tuning.present_mode` | `vblank`; `vblank` or `adaptive` | `adaptive` | Waiting, not work: "adaptive" shows a late frame at once, with a tear, instead of a refresh later. |
+| `tuning.present_mode` | `vblank`; `vblank` or `adaptive` | nothing | Waiting, not work: "adaptive" shows a late frame at once, with a tear, instead of a refresh later. |
 | `tuning.particle_thinning` | `1`; 1 to 4 | `2` | Drawing: fewer sprites of loose particles; each is still moved and counted as before. In a network game only past the Xbox's 1024. |
 | `tuning.effects` | `full`; `full` or `reduced` or `minimal` | `minimal` | Drawing: "reduced" skips the shine, reflection and grass passes; "minimal" also decals and weather. Lens flares and contrails are always drawn; a network game keeps the grass and weather too. |
 | `tuning.shadow_pixels` | `30`; 30 to 400 | `120` | Drawing: each object's shadow redraws the level under it; an object too small for one is not lit for it either. |
