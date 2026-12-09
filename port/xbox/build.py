@@ -161,6 +161,11 @@ HOT_GAME_DIRS = (
 # map families and HaloMD's names, the zlib's and the tunnel's unused
 # constants, about 16 KB
 PORT_DATA_FLAGS = ["-fdata-sections"]
+# the zlib the game's tree carries (the cache files' decompression) is a
+# library, not the decomp's code, so its globals need no neighbors either:
+# built with PORT_DATA_FLAGS, its compressor (deflate.c, trees.c), which the
+# console never calls, is left out with the tables that held it in (20 KB)
+GAME_LIBRARY_DIRS = ("source/memory/zlib/",)
 COLD_SOURCES = (
     "console_link.c", "qrcodegen.c", "xbox_console_link.c",
     "xbox_claim.c", "xbox_claim_run.c", "xbox_config.c", "xbox_coop_name.c", "xbox_cpu.c", "xbox_direct_join.c",
@@ -277,6 +282,12 @@ XBOX_PORT_GAME_SOURCES = [
     # and OpenSauce's module only where the tag validator checks its layout,
     # so the console reads a map as it did before
     "spv3_mode.c", "opensauce_map.c",
+    # what kind of map is loaded, decided once as it opens (map_kind_*,
+    # which the loader and the features ask): the game's since #2259
+    "map_kind.c",
+    # Chimera's list of Custom Edition maps made for Halo PC's look
+    # (ce_gearbox_maps_*, which the loader and the HUD ask)
+    "ce_gearbox_maps.c",
     # the host's checks of its players (line of sight, evidence, conduct
     # rules), which the network code asks: the game's since #689 and #694
     "conduct_rules.c", "host_evidence.c", "line_of_sight.c",
@@ -523,6 +534,8 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     # (the game's -O2 directories, the rest -Os: HOT_GAME_DIRS)
     o2_game = getattr(sln.args, "xbox_o2_game", False)
     for source, flags in port.game_units(sln, config):
+        if port.game_relative(source).startswith(GAME_LIBRARY_DIRS):
+            flags = [*flags, *PORT_DATA_FLAGS]
         # (the script console is not the console's: telnet_console.h)
         if port.game_relative(source) == "source/networking/telnet_console.c":
             continue
@@ -568,7 +581,9 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     # profile panel over it
     link_include = f"-I{_quote(game / CONSOLE_LINK_DIR)}"
     for source in sorted((PORT_DIR / "game").glob("*.c")):
-        add_object(source, " ".join(["-std=gnu89", game_cflags, link_include, *PORT_DATA_FLAGS]),
+        # (the version watermark names the build: "0.9.2-dev (1a2b3c4)")
+        version_flags = [f'-DHALO_VERSION=\\"{version()}\\"'] if source.name == "xbox_desktop_stubs.c" else []
+        add_object(source, " ".join(["-std=gnu89", game_cflags, link_include, *PORT_DATA_FLAGS, *version_flags]),
                    [semantics_header, prefix_header])
     add_object(game / CONSOLE_LINK_DIR / "console_link_panel.c",
                " ".join(["-std=gnu89", game_cflags, link_include, *PORT_DATA_FLAGS]), [semantics_header, prefix_header])
