@@ -14,6 +14,7 @@ AddressSanitizer catches a read one byte past it. port/xbox/tests/run.sh.
 #include <string.h>
 
 #include "../include/xbox_game_list.h"
+#include "game_list_rules.h"
 
 static int failures;
 
@@ -28,6 +29,13 @@ static const char good_list[] =
 	INVITE_A "\tClassic CTF\tbloodgulch\t1\tCTF\t61\t128\t11\t\tplaying\n"
 	INVITE_B "\t[D] Bloodgulch\tlevels\\test\\bloodgulch\\bloodgulch\t2\tslayer\t0\t16\t11\tNA-CA\topen\n"
 	"end\n";
+
+/* a lists' game this build joins (as the console's screen asks,
+xbox_browser_screen.c): network versions 31 to 44, and Delta hosts */
+static int joinable_test(const struct game_list_game *game)
+{
+	return game_list_joinable(game->version, game->delta, 31, 44);
+}
 
 /* the input in a block of its exact size */
 static char *exact(const char *data, size_t size)
@@ -407,6 +415,8 @@ static void test_text(void)
 			"end\n";
 
 		CHECK(parse_list(pack_list, sizeof(pack_list) - 1, &list) == GAME_LIST_OK && list.count == 4);
+		/* (the host's protocol, field 13: only "delta" is Delta's) */
+		CHECK(list.games[0].delta && !list.games[1].delta && !list.games[2].delta && !list.games[3].delta);
 		CHECK(!strcmp(list.games[0].map_title, "Gothra") && !strcmp(list.games[0].map_tag, "CE+"));
 		CHECK(!game_list_game_map_name(&list.games[0], text, sizeof(text)) && !strcmp(text, "Gothra (CE+)"));
 		CHECK(!list.games[1].map_title[0]);
@@ -448,16 +458,16 @@ static void test_text(void)
 	strcpy(list.games[3].name, "alpha");
 	strcpy(list.games[4].name, "delta");
 	list.games[4].players = 3;
-	CHECK(game_list_order(&list, order) == 5);
+	CHECK(game_list_order(&list, order, NULL) == 5);
 	CHECK(order[0] == 2 && order[1] == 4 && order[2] == 1 && order[3] == 3 && order[4] == 0);
 	list.count = GAME_LIST_MAXIMUM_GAMES;
 	for (index = 0; index < list.count; index++)
 		list.games[index].players = (short)(index % 7);
-	CHECK(game_list_order(&list, order) == GAME_LIST_MAXIMUM_GAMES);
+	CHECK(game_list_order(&list, order, NULL) == GAME_LIST_MAXIMUM_GAMES);
 	for (index = 1; index < list.count; index++)
 		CHECK(list.games[order[index - 1]].players >= list.games[order[index]].players);
 	list.count = 1000;
-	CHECK(game_list_order(&list, order) == GAME_LIST_MAXIMUM_GAMES);
+	CHECK(game_list_order(&list, order, NULL) == GAME_LIST_MAXIMUM_GAMES);
 
 	/* co-op games left out: the "Co-op" gametype, or no engine on a campaign
 	level; a multiplayer map's engine-less game stays */
@@ -475,8 +485,30 @@ static void test_text(void)
 	strcpy(list.games[3].map, "dangercanyon");
 	CHECK(game_list_is_coop(&list.games[1]) && game_list_is_coop(&list.games[2]));
 	CHECK(!game_list_is_coop(&list.games[0]) && !game_list_is_coop(&list.games[3]));
-	CHECK(game_list_order(&list, order) == 2);
+	CHECK(game_list_order(&list, order, NULL) == 2);
 	CHECK((order[0] == 0 && order[1] == 3) || (order[0] == 3 && order[1] == 0));
+
+	/* games this build can't join left out (warthog-xbox #206): an older or
+	newer network version's, a closed GOAT H1 host's, one without a number;
+	a Delta host's whatever it announces; a co-op game still out */
+	{
+		static const char versions_list[] =
+			"warthog-list 1 7\n"
+			INVITE_A "\tjoinable\tbloodgulch\t2\tSlayer\t9\t16\t44\t\topen\tpc_linux\tdedicated\topence\n"
+			INVITE_B "\tolder\tbloodgulch\t2\tSlayer\t8\t16\t29\t\topen\tpc_linux\tdedicated\topence\n"
+			INVITE_A "\tnewer\tbloodgulch\t2\tSlayer\t7\t16\t99\t\topen\n"
+			INVITE_B "\tdelta\tbloodgulch\t2\tSlayer\t6\t16\t99\t\topen\tpc_linux\tdedicated\tdelta\n"
+			INVITE_A "\tclosed\tbloodgulch\t2\tSlayer\t5\t16\t32812\t\topen\tpc_linux\tdedicated\tdelta\n"
+			INVITE_B "\tno number\tbloodgulch\t2\tSlayer\t4\t16\t0\t\topen\n"
+			INVITE_A "\tco-op\ta30\t0\tCo-op\t3\t16\t44\t\topen\tpc_linux\tdedicated\tdelta\n"
+			"end\n";
+
+		CHECK(parse_list(versions_list, sizeof(versions_list) - 1, &list) == GAME_LIST_OK && list.count == 7);
+		CHECK(game_list_order(&list, order, joinable_test) == 2);
+		CHECK(order[0] == 0 && order[1] == 3);
+		/* (debug.show_all_games: every game but co-op) */
+		CHECK(game_list_order(&list, order, NULL) == 6);
+	}
 }
 
 static void fuzz(long iterations)
