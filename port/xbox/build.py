@@ -142,20 +142,18 @@ SUPPORT_FLAGS = [
 # exchange and signatures (Monocypher, p2p_crypto.c), the game list, the
 # claim and the player key. Monocypher alone goes from 83 KB to 18 KB
 COLD_FLAGS = ["-Os"]
-# With --xbox-os-game-dirs (off by default), the game's directories below
-# are built -Os like the port's cold units, for a smaller image. They are not
-# all cold: the texture and sound caches (cache/), the HUD, first-person
-# weapons and draw_string (interface/), the scripts' runtime (hs/), wind and
-# the shaders, devices, tag_groups and bitmaps all run every frame or tick.
-# What it costs in frame time is not measured yet, so the default build
-# stays -O2. Measured on the 32-player build: .text 2,424 -> 2,368 KB, 56 KB
-# of the image a 64 MB console would have back (every game unit -Os would be
-# 324 KB).
-COLD_GAME_DIRS = (
-    "source/bink/", "source/bitmaps/", "source/cache/", "source/cutscene/", "source/devices/",
-    "source/dialogs/", "source/editor/", "source/hs/", "source/interface/", "source/saved films/",
-    "source/saved games/", "source/scenario/", "source/shaders/", "source/shell/", "source/strings/",
-    "source/tag_files/", "source/text/", "source/tool/",
+# The game's own code is built -Os too, all but the directories below, which
+# run every frame or tick and keep -O2: the renderer (render/, rasterizer/,
+# structures/' BSP drawing and visibility), effects (particles, decals),
+# physics and collision (physics/), objects (objects/), the math (math/) and
+# the data arrays and heaps every system walks (memory/, cseries/). The rest
+# (AI, units, the HUD and menus, scripts, caches, tags, networking, sound)
+# is built for size: about 180 KB less code on a 64 MB console. With
+# --xbox-o2-game the whole game is -O2 as before, for a frame time comparison
+# on the same console.
+HOT_GAME_DIRS = (
+    "source/cseries/", "source/effects/", "source/math/", "source/memory/", "source/objects/",
+    "source/physics/", "source/rasterizer/", "source/render/", "source/structures/",
 )
 # the port's own units (not the decomp's, whose globals keep their
 # neighbors: GAME_FLAGS) with each global in a section of its own, so that
@@ -328,10 +326,10 @@ def add_arguments(parser: Any) -> None:
         help="OXDK checkout for `ninja xbox` (default: OXDK_DIR, or ~/OXDK)",
     )
     parser.add_argument(
-        "--xbox-os-game-dirs",
+        "--xbox-o2-game",
         action="store_true",
-        help="build the game's menu, script, cache, tag and text code -Os for a 56 KB smaller XBE; "
-             "frame time not yet measured (port/xbox/build.py, COLD_GAME_DIRS)",
+        help="build all of the game -O2, as before, not only its every-frame directories; "
+             "for a frame time comparison (port/xbox/build.py, HOT_GAME_DIRS)",
     )
     parser.add_argument(
         "--xbox-old-flag-files",
@@ -533,15 +531,15 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         # co-op's: port/xbox/game/xbox_coop.c answers them on the console)
         f"-idirafter {_quote(game / PORT_LINUX_GAME)}",
     ])
-    # (the game's -Os directories, only when asked for: COLD_GAME_DIRS)
-    os_game_dirs = getattr(sln.args, "xbox_os_game_dirs", False)
+    # (the game's -O2 directories, the rest -Os: HOT_GAME_DIRS)
+    o2_game = getattr(sln.args, "xbox_o2_game", False)
     for source, flags in port.game_units(sln, config):
         if port.game_relative(source).startswith(GAME_LIBRARY_DIRS):
             flags = [*flags, *PORT_DATA_FLAGS]
         # (the script console is not the console's: telnet_console.h)
         if port.game_relative(source) == "source/networking/telnet_console.c":
             continue
-        cold = COLD_FLAGS if os_game_dirs and port.game_relative(source).startswith(COLD_GAME_DIRS) else []
+        cold = [] if o2_game or port.game_relative(source).startswith(HOT_GAME_DIRS) else COLD_FLAGS
         add_object(source, " ".join(["-std=gnu89", game_cflags, *flags, *cold]), [semantics_header, prefix_header],
                    _inline_export_wrapper(port, source, build_dir))
     # the game's C++, which the native builds replace (d3d8_gl.c): the frame
