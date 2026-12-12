@@ -423,6 +423,7 @@ port you'd like to support, ask them: they may not be part of our community.
 ## Links
 
 - The game: [ChupathingyCE/chupathingyce](https://github.com/ChupathingyCE/chupathingyce)
+- Help for playing online and settings: [Chupathingy's help](https://github.com/ChupathingyCE/chupathingyce/blob/main/docs/play/README.md)
 - Games online now: [stats.chupathingy.org](https://stats.chupathingy.org)
 - Discord: [discord.gg/chupathingy](https://discord.gg/chupathingy)
   (#warthog-support for help, #warthog-dev for development)
