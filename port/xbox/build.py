@@ -183,6 +183,8 @@ COLD_SOURCES = (
 COLD_PORT_GAME_SOURCES = (
     "ce_bsp.c", "ce_functions.c", "ce_hud.c", "ce_map_checks.c", "ce_models.c", "ce_repairs.c", "ce_resources.c",
     "game_stats.c", "map_families.c", "map_packs.c", "opensauce_map.c", "pal_tags.c", "spv3_mode.c", "ui_map_list.c",
+    # (network co-op's, which only a co-op game runs: built for size too)
+    "network_coop.c", "network_actors.c", "coop_spectate.c", "coop_scripts.c", "coop_progress.c",
 )
 SUPPORT_CXX_FLAGS = ["-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
 
@@ -293,7 +295,21 @@ XBOX_PORT_GAME_SOURCES = [
     # the host's checks of its players (line of sight, evidence, conduct
     # rules), which the network code asks: the game's since #689 and #694
     "conduct_rules.c", "host_evidence.c", "line_of_sight.c",
+    # network co-op, hosted from the Multiplayer menu's ONLINE CO-OP and
+    # joined from the lists, 4 players at most (COOP_DEFINES, below): the
+    # co-op layer, its AI sync, its spectating, its scripts' answers and the
+    # levels won recorded in every machine's profiles, as the desktop builds
+    # play it. Not the extra enemies (coop_enemies.c): an Xbox host plays
+    # the level's own
+    "network_coop.c", "network_actors.c", "coop_spectate.c", "coop_scripts.c", "coop_progress.c",
 ]
+# network co-op on the console (halo_console_features.h): ONLINE CO-OP in the
+# Xbox's menus, and co-op games of 4 players at most, for a 64 MB console's
+# memory
+# memory, its large tables taken from the heap only while a co-op game needs
+# them (about 220 KB)
+COOP_DEFINES = ["-DHALO_CONSOLE_NETWORK_COOP", "-DHALO_CONSOLE_COOP_PLAYERS=4", "-DHALO_CONSOLE_COOP_HEAP",
+                "-DHALO_CONSOLE_NO_COOP_ENEMIES"]
 # the menus' map list filled by the port, with the map packs' maps
 # (port/linux/game/ui_map_list.c, map_packs.c), on the console too
 MAP_LIST_DEFINES = ["-DHALO_MAP_LIST", "-DHALO_CUSTOM_EDITION", "-DHALO_CONSOLE_MAP_BROWSER",
@@ -523,6 +539,7 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         " ".join(GAME_FLAGS),
         *defines,
         *MAP_LIST_DEFINES,
+        *COOP_DEFINES,
         f"-include {_quote(prefix_header)}", f"-include {_quote(semantics_header)}", f"-iquote {_quote(game)}",
         port.game_defines_and_includes(config, _quote), f"-idirafter {_quote(game / XDK_INCLUDE)}",
         f"-idirafter {_quote(xdk / 'include')}",
@@ -530,7 +547,7 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         # SDK's so its C runtime headers win
         f"-idirafter {_quote(game / PORT_LINUX_INCLUDE)}",
         # the PC port's game headers the shared sources include (network
-        # co-op's: port/xbox/game/xbox_coop.c answers them on the console)
+        # co-op's among them)
         f"-idirafter {_quote(game / PORT_LINUX_GAME)}",
     ])
     # (the game's -Os directories, only when asked for: COLD_GAME_DIRS)

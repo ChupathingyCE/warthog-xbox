@@ -161,11 +161,16 @@ int game_list_game_map_name(const struct game_list_game *game, char *text, unsig
 const char *game_list_type_name(const struct game_list_game *game);
 /* a game's state ("open", ...) in words */
 const char *game_list_state_name(const char *state);
+/* the most players of a co-op game the console plays (the game's
+HALO_CONSOLE_COOP_PLAYERS, build.py): a listed co-op game with as many
+already is full for it */
+#define GAME_LIST_COOP_MOST_PLAYERS 4
 /* whether a game is network co-op (its gametype "Co-op", or no engine on a
-campaign level), which the console does not play */
+campaign level) */
 int game_list_is_coop(const struct game_list_game *game);
 /* the games in the screen's order (most players first, then by name), co-op
-games left out, and those joinable says no to when it is not NULL (the games
+games with GAME_LIST_COOP_MOST_PLAYERS players or more left out, and those
+joinable says no to when it is not NULL (the games
 this build can't join: xbox_browser_screen.c), as indices into
 list->games in order; their count */
 int game_list_order(const struct game_list *list, unsigned char *order,

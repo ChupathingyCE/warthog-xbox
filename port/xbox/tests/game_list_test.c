@@ -469,8 +469,10 @@ static void test_text(void)
 	list.count = 1000;
 	CHECK(game_list_order(&list, order, NULL) == GAME_LIST_MAXIMUM_GAMES);
 
-	/* co-op games left out: the "Co-op" gametype, or no engine on a campaign
-	level; a multiplayer map's engine-less game stays */
+	/* co-op games told apart: the "Co-op" gametype, or no engine on a
+	campaign level; a multiplayer map's engine-less game is not co-op. A
+	co-op game with 4 players or more is left out (the console plays 4 at
+	most), one with fewer stays */
 	memset(&list, 0, sizeof(list));
 	list.count = 4;
 	strcpy(list.games[0].name, "slayer");
@@ -485,8 +487,12 @@ static void test_text(void)
 	strcpy(list.games[3].map, "dangercanyon");
 	CHECK(game_list_is_coop(&list.games[1]) && game_list_is_coop(&list.games[2]));
 	CHECK(!game_list_is_coop(&list.games[0]) && !game_list_is_coop(&list.games[3]));
+	list.games[1].players = GAME_LIST_COOP_MOST_PLAYERS;
+	list.games[2].players = GAME_LIST_COOP_MOST_PLAYERS + 1;
 	CHECK(game_list_order(&list, order, NULL) == 2);
 	CHECK((order[0] == 0 && order[1] == 3) || (order[0] == 3 && order[1] == 0));
+	list.games[1].players = GAME_LIST_COOP_MOST_PLAYERS - 1;
+	CHECK(game_list_order(&list, order, NULL) == 3);
 
 	/* games this build can't join left out (warthog-xbox #206): an older or
 	newer network version's, a closed GOAT H1 host's, one without a number;
@@ -500,13 +506,13 @@ static void test_text(void)
 			INVITE_B "\tdelta\tbloodgulch\t2\tSlayer\t6\t16\t99\t\topen\tpc_linux\tdedicated\tdelta\n"
 			INVITE_A "\tclosed\tbloodgulch\t2\tSlayer\t5\t16\t32812\t\topen\tpc_linux\tdedicated\tdelta\n"
 			INVITE_B "\tno number\tbloodgulch\t2\tSlayer\t4\t16\t0\t\topen\n"
-			INVITE_A "\tco-op\ta30\t0\tCo-op\t3\t16\t44\t\topen\tpc_linux\tdedicated\tdelta\n"
+			INVITE_A "\tco-op\ta30\t0\tCo-op\t4\t16\t44\t\topen\tpc_linux\tdedicated\tdelta\n"
 			"end\n";
 
 		CHECK(parse_list(versions_list, sizeof(versions_list) - 1, &list) == GAME_LIST_OK && list.count == 7);
 		CHECK(game_list_order(&list, order, joinable_test) == 2);
 		CHECK(order[0] == 0 && order[1] == 3);
-		/* (debug.show_all_games: every game but co-op) */
+		/* (debug.show_all_games: every game but a full co-op one) */
 		CHECK(game_list_order(&list, order, NULL) == 6);
 	}
 }
