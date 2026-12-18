@@ -302,6 +302,10 @@ XBOX_PORT_GAME_SOURCES = [
     # play it. Not the extra enemies (coop_enemies.c): an Xbox host plays
     # the level's own
     "network_coop.c", "network_actors.c", "coop_spectate.c", "coop_scripts.c", "coop_progress.c",
+    # the host's own rules (network.item_respawn, network.host_spectates:
+    # game_engine.c, director.c and follow_camera.c ask), the game's since
+    # #2887: both off by default, so a game plays as before
+    "host_rules.c",
 ]
 # network co-op on the console (halo_console_features.h): ONLINE CO-OP in the
 # Xbox's menus, and co-op games of 4 players at most, for a 64 MB console's
