@@ -85,6 +85,12 @@ void shadowrun_mode_log(char const *format, ...)
 }
 
 /* (no map kind of its own: the loader sees Halo's maps only) */
+short shadowrun_mode_weapon_slots(void)
+{
+	/* Halo's two */
+	return 2;
+}
+
 void shadowrun_mode_register(void)
 {
 }
@@ -180,6 +186,11 @@ real shadowrun_abilities_gravity_scale(long biped_index)
 {
 	(void)biped_index;
 	return 1.0f;
+}
+
+real shadowrun_abilities_camera_height_scale(long biped_index)
+{
+	return 1.f;
 }
 
 real shadowrun_abilities_weapon_error_scale(long player_index, long weapon_index)
@@ -288,6 +299,11 @@ void shadowrun_grapple_unit_update(long unit_index)
 
 void shadowrun_grapple_reset(void)
 {
+}
+
+boolean shadowrun_layouts_ctf_flags(void)
+{
+	return FALSE;
 }
 
 boolean shadowrun_layouts_apply(void)
