@@ -247,9 +247,13 @@ The files in `port/xbox/src` supply what the later SDK does not:
 - `xbox_winsock_hooks.c`: the game's 12-byte `XNADDR` (the 2002 SDK's, and
   the wire's) to and from the 5933 SDK's 36-byte one, and
   `XNetStartupParams` at the 5933 library's 12 bytes (`port/include/xdk`).
-  The other SDK structures the game hands the libraries have the same size
-  in both; `XNetGetConfigStatus`'s is in no header, so the game's copy has
-  room to spare.
+  The other SDK structures the game hands the libraries have the same
+  layout in both; `XNetGetConfigStatus`'s is in no header, so the game's
+  copy has room to spare.
+- `xbox_sdk_layout.c` (with `port/xbox/game/xbox_sdk_layout.c` and
+  `port/xbox/include/xbox_sdk_layout.h`): the size and field offsets of
+  each of those structures, checked at build time against both sets of
+  headers. A header change that moves a field stops the build.
 
 `tools/xbox_sources.py` makes the pooled globals and the Bink stub from the
 Linux port's files. `port/linux/game/msvc_comdat.c` supplies the header
