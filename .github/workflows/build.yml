@@ -11,12 +11,16 @@ name: Build
 # group (xbox-sdk, in the organization's settings) only takes this file, the
 # nightly's and the release's at refs/heads/main, so a branch cannot use it
 # either. The SDK never leaves the runner: it is not checked out, cached,
-# uploaded, listed or printed here, and the artifact is the package only.
+# uploaded, listed or printed here. The artifacts are the package and the
+# boot check's debug.txt, screen and xemu log.
 #
 # The runner's own .env names where its SDK is (see docs/building.md):
 #   OXDK_DIR    OXDK with the SDK in xbox/xdk (lib, include) and cxbe built
 #   XBOX_D3D8   the Aug 2001 d3d8ntpr.lib
 #   LLVM_DIR    a clang and lld-link to use (empty: the ones on PATH)
+# and, for the boot check (XBOX_BOOT_TEST, docs/xemu-boot.md):
+#   XEMU        the xemu binary
+#   OXOS_DIR    an OXOS checkout with its BIOS built
 on:
   push:
     branches:
@@ -180,6 +184,26 @@ jobs:
               *) echo "::error::$file is not a file the package may hold"; exit 1 ;;
             esac
           done
+
+      # the XBE booted in xemu with no game files (tools/xemu_boot.py): it
+      # must reach its missing maps screen, or there is no package, so the
+      # nightly and the release publish nothing. On once the runner has
+      # xemu and OXOS (docs/xemu-boot.md) and the repository variable
+      # XBOX_BOOT_TEST is true
+      - name: Boot in xemu
+        if: ${{ vars.XBOX_BOOT_TEST == 'true' }}
+        run: |
+          python3 tools/xemu_boot.py --xbe package/Warthog/default.xbe --config package/Warthog/config.toml \
+            --out boot-test
+
+      # (what the boot saw: debug.txt, the screen and xemu's log)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() && vars.XBOX_BOOT_TEST == 'true' }}
+        with:
+          name: boot-test-${{ github.sha }}${{ inputs.asserts && '-asserts' || '' }}
+          path: boot-test
+          if-no-files-found: ignore
+          retention-days: 7
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
