@@ -14,6 +14,12 @@ up, the settings were read and the menus' code ran. What the run saw is
 kept in the output folder: debug.txt, a picture of the screen, xemu's
 own log.
 
+xemu keeps some of the disk's writes to itself until it stops or is told
+to flush, so a copy of the disk read while it runs can miss the newest
+lines. While waiting, each look pauses the console over xemu's QMP
+monitor (a pause flushes the disk), reads, and lets it run on. Either way
+the result comes from the log read after xemu has stopped.
+
 Nothing from Microsoft is used: the BIOS is OXOS's, the hard disk the
 xemu dashboard's (MIT), and no MCPX boot ROM is needed with OXOS. Needs,
 on the machine (the runner's .env, docs/xemu-boot.md):
@@ -33,7 +39,9 @@ machine is missing something.
 import argparse
 import os
 import re
+import json
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -48,6 +56,28 @@ READY = re.compile(r"missing maps screen: Maps missing")
 # at the immediate priority, errors.c), a failed assert, an exception
 # (cseries_windows.c)
 HALTED = re.compile(r"EXCEPTION_|### ERROR|assert(ion)? failed", re.IGNORECASE)
+
+
+def qmp(path, command):
+    """One QMP command to the xemu listening on path; True when it answered
+    without an error"""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(30)
+            s.connect(path)
+            reader = s.makefile("r")
+            reader.readline()  # the greeting
+            for message in ({"execute": "qmp_capabilities"}, {"execute": command}):
+                s.sendall((json.dumps(message) + "\n").encode())
+                while True:
+                    reply = json.loads(reader.readline() or "{}")
+                    if "event" not in reply:
+                        break
+                if "return" not in reply:
+                    return False
+            return True
+    except (OSError, ValueError):
+        return False
 
 
 def fail(message, status=1):
@@ -116,7 +146,8 @@ def main():
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(2)
     xemu_log = open(os.path.join(a.out, "xemu.log"), "w")
-    xemu = subprocess.Popen([a.xemu, "-config_path", config], stdout=xemu_log, stderr=subprocess.STDOUT, env=env)
+    monitor = os.path.join(work, "qmp.sock")
+    xemu = subprocess.Popen([a.xemu, "-config_path", config, "-qmp", f"unix:{monitor},server,nowait"], stdout=xemu_log, stderr=subprocess.STDOUT, env=env)
     print(f"xemu_boot: xemu {xemu.pid} on {display}, up to {a.timeout:.0f} s", flush=True)
 
     def read_log():
@@ -140,24 +171,35 @@ def main():
         except Exception:  # noqa: BLE001 (a disk caught mid-write: read again later)
             return ""
 
+    def look():
+        """debug.txt while xemu runs: paused for the read, so its writes are
+        on the disk (without the monitor, what has reached the disk so far)"""
+        paused = qmp(monitor, "stop")
+        try:
+            return read_log()
+        finally:
+            if paused:
+                qmp(monitor, "cont")
+
+    def started(text):
+        return READY.search(text) and any(STARTED.search(line) for line in text.splitlines())
+
     text = ""
-    result = None
+    exited = None
     start = time.monotonic()
     try:
-        while result is None:
+        # wait for the screen, or the time limit: what's seen here only ends
+        # the wait early; the log read after xemu stops decides
+        while time.monotonic() - start <= a.timeout:
             time.sleep(10)
             if xemu.poll() is not None:
-                result = f"xemu exited ({xemu.returncode}) before the missing maps screen came up"
+                exited = xemu.returncode
                 break
-            text = read_log() or text
-            if READY.search(text) and any(STARTED.search(line) for line in text.splitlines()):
+            if started(look()):
                 # (a few seconds more, for a halt that follows at once)
                 time.sleep(10)
-                text = read_log() or text
-                result = ""
-            elif time.monotonic() - start > a.timeout:
-                result = f"no missing maps screen in debug.txt after {a.timeout:.0f} s"
-        if shutil.which("ffmpeg"):
+                break
+        if shutil.which("ffmpeg") and exited is None:
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", "1280x960",
                             "-i", display, "-frames:v", "1", os.path.join(a.out, "screen.png")], env=env)
     finally:
@@ -166,15 +208,23 @@ def main():
             xemu.wait(15)
         except subprocess.TimeoutExpired:
             xemu.kill()
+            xemu.wait(15)
         xvfb.terminate()
         xvfb.wait(10)
-        text = read_log() or text
+        # xemu has stopped and written everything: the log that counts
+        text = read_log()
         open(os.path.join(a.out, "debug.txt"), "w", encoding="latin-1").write(text)
         shutil.rmtree(work, ignore_errors=True)
 
     halted = [line for line in text.splitlines() if HALTED.search(line)]
-    if result == "" and halted:
+    if halted:
         result = "the game stopped: " + halted[0].strip()
+    elif started(text):
+        result = ""
+    elif exited is not None:
+        result = f"xemu exited ({exited}) before the missing maps screen came up"
+    else:
+        result = f"no missing maps screen in debug.txt after {a.timeout:.0f} s"
     print(f"xemu_boot: debug.txt has {len(text.splitlines())} lines", flush=True)
     for line in text.splitlines()[:40]:
         print("  " + line)

@@ -12,11 +12,14 @@ Every build on the `xbox-sdk` runner can be booted in
    hard disk is a copy of the xemu dashboard's (MIT). Nothing from
    Microsoft is used, and OXOS needs no MCPX boot ROM.
 3. It reads the game's `debug.txt` from the virtual hard disk's
-   `E:\TDATA\<title>\` folder every 10 seconds. With no maps, a working
-   build logs `boot: started: ...` when its main loop starts, then shows
-   its missing maps screen and logs `missing maps screen: Maps missing`.
-   The check passes on both lines with no halt (`EXCEPTION_`, an assert,
-   `### ERROR`).
+   `E:\TDATA\<title>\` folder every 10 seconds, pausing the console over
+   xemu's QMP monitor for each read (xemu flushes the disk when paused).
+   With no maps, a working build logs `boot: started: ...` when its main
+   loop starts, then shows its missing maps screen and logs
+   `missing maps screen: Maps missing`. Once both show up, or the time
+   runs out, xemu is stopped and the log is read one last time. That last
+   read decides: the check passes on both lines with no halt
+   (`EXCEPTION_`, an assert, `### ERROR`).
 4. It fails if the lines don't come within `--timeout` seconds (180 by
    default), if xemu exits first, or if the game halts. A failed check
    stops the job before the package is uploaded, so the nightly and the
