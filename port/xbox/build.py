@@ -306,6 +306,12 @@ XBOX_PORT_GAME_SOURCES = [
     # game_engine.c, director.c and follow_camera.c ask), the game's since
     # #2887: both off by default, so a game plays as before
     "host_rules.c",
+    # this copy's title (title_current, which the game lists and the host's
+    # answer to a search ask, so another title's games stay out of Halo's
+    # lists): the game's since #2999. It asks Project Ark's mode, which is
+    # not in this build (ark_mode.c without HALO_ARK: never on), so the
+    # Xbox is Halo 1
+    "titles.c", "ark_mode.c",
 ]
 # network co-op on the console (halo_console_features.h): ONLINE CO-OP in the
 # Xbox's menus, and co-op games of 4 players at most, for a 64 MB console's
