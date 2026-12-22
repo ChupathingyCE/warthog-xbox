@@ -58,6 +58,10 @@ static int header(const unsigned char *data, unsigned long size, uint32_t *width
 		return 0;
 	*height = rd32(data + 12);
 	*width = rd32(data + 16);
+	// (the sides checked first: the size below is worked out from them, and the
+	// store's pictures are far smaller)
+	if (*width > DXT_MAXIMUM_SIDE || *height > DXT_MAXIMUM_SIDE)
+		return 0;
 	return *width && *height && !(*width % 4) && !(*height % 4) &&
 		size >= 128 + (unsigned long)(*width / 4) * (*height / 4) * 8;
 }

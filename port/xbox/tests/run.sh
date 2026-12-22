@@ -38,6 +38,7 @@ OUT=build/xbox-tests
 SAN="-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined"
 SRC=port/xbox/src
 mkdir -p "$OUT"
+echo 'int main(void) { return 0; }' > "$OUT/probe32.c"
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_parse.c -o "$OUT/parse.o"
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_text.c -o "$OUT/text.o"
 $CC -Wall -Wextra $SAN -I$G/port/linux/src port/xbox/tests/game_list_test.c "$OUT/parse.o" "$OUT/text.o" -o "$OUT/game_list_test"
@@ -46,6 +47,13 @@ $CC -Wall -Wextra $SAN -I$G/port/linux/src port/xbox/tests/game_list_test.c "$OU
 # has no "refused for the rest of the run" switch to plain HTTP)
 grep -q 'game_list_after_https(1)' $SRC/xbox_game_list.c && ! grep -q 'plain HTTP for the rest' $SRC/xbox_game_list.c ||
 	{ echo "game list: a server refused over HTTPS must end the fetch"; exit 1; }
+# the map browser's picture reader: a picture larger than its data, or than
+# DXT_MAXIMUM_SIDE a side, is not read (-m32: the console's 32-bit sizes, where
+# the compiler can)
+M32=-m32
+$CC $M32 $SAN "$OUT/probe32.c" -o "$OUT/probe32" 2>/dev/null || M32=
+$CC -Wall -Wextra $SAN $M32 port/xbox/tests/dxt_test.c port/xbox/browser/dxt.c -o "$OUT/dxt_test"
+"$OUT/dxt_test"
 # (every build asks the list for the games of up to its own players: a
 # stock build of 16 too, or it gets games of 32 it would leave)
 for players in 16 32; do
