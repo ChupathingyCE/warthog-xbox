@@ -3,9 +3,9 @@ XBOX_CONSOLE_LINK.C
 
 Link Profile on the original Xbox (the game's port/console/link/
 console_link.h): the hooks it asks of the console. Its requests go to the
-console list's host over plain HTTP (game_list_request, as the list and the
-signed claim do), on a short-lived thread of their own (its stack given
-back when it ends). The device key and the linked profile are kept beside
+site over HTTPS (the game's port/console/https over xbox_https.c, the
+site's key pinned), on a short-lived thread of their own (its stack, with
+room for the TLS session, given back when it ends). The device key and the linked profile are kept beside
 config.toml, on the utility drive: D:\delta_device.key and D:\delta_link.txt.
 
 Delta Peer's PROFILE carries console_profile_id(): an identity file
@@ -18,9 +18,11 @@ console's own link.
 #include <string.h>
 
 #include "console_link.h"
+#include "port/console/https/console_https.h"
 
 #include "../include/xbox_claim.h"
 #include "../include/xbox_game_list.h"
+#include "../include/xbox_https.h"
 #include "../include/xbox_player_key.h"
 #include "../include/xbox_stack.h"
 
@@ -30,7 +32,9 @@ void platform_log(const char *format, ...);
 extern unsigned char transport_initialized;
 
 #define LINK_TIMEOUT 15000
-#define LINK_STACK (64 * 1024)
+/* (the requests' frames and Monocypher's, and the TLS session's arena and
+Mbed TLS's frames: console_https.h) */
+#define LINK_STACK (64 * 1024 + CONSOLE_HTTPS_STACK_SIZE)
 #define LINK_RESPONSE_SIZE 2048
 
 static CRITICAL_SECTION link_lock;
@@ -58,6 +62,17 @@ static int link_request(const char *path, const char *body, int *status, char *r
 	memcpy(reply, response.body, size);
 	reply[size] = 0;
 	return 1;
+}
+
+/* a request over HTTPS (console_link.h's https_request): 1 if an answer
+came. One that fails the site's key or name check gets no answer, and
+nothing is sent another way */
+static int link_https_request(const char *path, const char *body, int *status, char *reply, int reply_size)
+{
+	if (reply_size <= 0 || !transport_initialized)
+		return 0;
+	xbox_https_start();
+	return console_https_site_request(path, body, status, reply, reply_size);
 }
 
 struct link_thread
@@ -130,8 +145,8 @@ static const struct console_link_port xbox_link_port =
 	"D:\\delta_device.key",
 	"D:\\delta_link.txt",
 	link_request,
-	/* (no TLS on the console yet) */
-	NULL,
+	/* (used in place of the plain request) */
+	link_https_request,
 	link_start_thread,
 	link_enter,
 	link_leave,
