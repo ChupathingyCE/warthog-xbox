@@ -159,6 +159,11 @@ $CC -std=gnu11 -Wall -Wextra -Werror $SAN -I$G/port/third_party/monocypher port/
 	$SRC/xbox_claim.c $SRC/xbox_player_key.c "$OUT/claim/p2p_crypto.o" "$OUT/claim/content_sha256.o" $G/port/third_party/monocypher/monocypher.c \
 	$G/port/third_party/monocypher/monocypher-ed25519.c -o "$OUT/claim_test"
 "$OUT/claim_test"
+# Link Profile asks the site over HTTPS, on a thread whose stack has room
+# for the TLS session (xbox_console_link.c)
+grep -q '^	link_https_request,$' $SRC/xbox_console_link.c &&
+	grep -q '^#define LINK_STACK (64 \* 1024 + CONSOLE_HTTPS_STACK_SIZE)$' $SRC/xbox_console_link.c ||
+	{ echo "Link Profile does not ask over HTTPS, or its thread has no room for it"; exit 1; }
 # (the README's [tuning] table is the game's code's, when the game has the
 # tool that makes it)
 if [ -f "$G/tools/tuning_table.py" ]; then
