@@ -13,6 +13,8 @@
 
 #include <string.h>
 
+#define DXT_MAXIMUM_SIDE 4096
+
 static uint32_t rd32(const unsigned char *p)
 {
 	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -58,6 +60,9 @@ static int header(const unsigned char *data, unsigned long size, uint32_t *width
 		return 0;
 	*height = rd32(data + 12);
 	*width = rd32(data + 16);
+	// (no picture is near this wide or tall, and past it the 32-bit size below would wrap)
+	if (*width > DXT_MAXIMUM_SIDE || *height > DXT_MAXIMUM_SIDE)
+		return 0;
 	return *width && *height && !(*width % 4) && !(*height % 4) &&
 		size >= 128 + (unsigned long)(*width / 4) * (*height / 4) * 8;
 }
