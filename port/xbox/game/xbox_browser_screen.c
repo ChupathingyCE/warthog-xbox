@@ -48,6 +48,7 @@ list itself is the fetch's one copy (xbox_game_list_get).
 #include <string.h>
 
 #include "../include/xbox_game_list.h"
+#include "port/linux/src/game_list_rules.h"
 #include "../include/xbox_direct_join.h"
 #include "console_link_panel.h"
 #include "halo_map_families.h"
@@ -80,6 +81,11 @@ void game_connection_set(short connection);
 int p2p_join_invite(char const *text);
 /* (port/xbox/src/xbox_p2p.c's: whether internet play is on) */
 int xbox_p2p_online(void);
+/* (port/linux/src/delta_peer_game.c's: network.protocol, delta_peer.h's
+enum; _delta_peer_protocol_opence, 2, when this build plays as an OpenCE
+client only) */
+int delta_peer_protocol(void);
+int config_boolean(char const *name);
 
 /* ---------- constants */
 
@@ -96,6 +102,9 @@ enum
 	_browser_sound_cursor = 1,
 	_browser_sound_forward = 2,
 	_browser_sound_back = 3,
+
+	/* (delta_peer.h's _delta_peer_protocol_opence) */
+	_browser_protocol_opence = 2,
 
 	/* the screen takes no A this soon after it opens (the menu's A) */
 	OPEN_SETTLE = 600,
@@ -210,6 +219,17 @@ static struct game_list_game const *selected_game(
 	return &list->games[browser_screen.order[browser_screen.selected]];
 }
 
+/* whether the screen lists a game: only those this build can join, as the
+desktop's lists (game_list_rules.h, browser.c's browser_game_shown): a
+Delta host's while this build speaks Delta, else one of a network version
+in the signed legacy table's range; all of them with debug.show_all_games */
+static int game_joinable(
+	struct game_list_game const *game)
+{
+	return game_list_joinable(game->version, game->delta && delta_peer_protocol() != _browser_protocol_opence,
+		delta_legacy_minimum(), delta_legacy_maximum());
+}
+
 /* a list that came since the last look: put in the screen's order, the
 selected game kept where it is still listed */
 static void take_list(
@@ -222,7 +242,8 @@ static void take_list(
 	if (!list || lists == browser_screen.lists)
 		return;
 	browser_screen.lists = lists;
-	browser_screen.count = game_list_order(list, browser_screen.order);
+	browser_screen.count = game_list_order(list, browser_screen.order,
+		config_boolean("debug.show_all_games") ? NULL : game_joinable);
 	for (index = 0; index < browser_screen.count; index++)
 	{
 		if (!strcmp(list->games[browser_screen.order[index]].invite, browser_screen.selected_invite))

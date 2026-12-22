@@ -365,9 +365,9 @@ static int parse_state(char *destination, const char *text, unsigned long length
 }
 
 #define GAME_FIELDS 10
-/* the fields read, at most: the ten, the host's platform, hosting and
-protocol (passed over), and an Xbox map pack's map's name and its pack's
-tag */
+/* the fields read, at most: the ten, the host's platform and hosting
+(passed over) and protocol, and an Xbox map pack's map's name and its
+pack's tag */
 #define GAME_FIELDS_READ 15
 
 /* a game's line: its ten fields, tab separated, and the map pack's two after
@@ -423,6 +423,7 @@ static int parse_game(const char *line, unsigned long length, struct game_list_g
 	game->players = (short)players;
 	game->maximum_players = (short)maximum_players;
 	game->version = (unsigned short)version;
+	game->delta = count >= 13 && sizes[12] == 5 && !memcmp(fields[12], "delta", 5);
 	return 1;
 }
 
@@ -469,6 +470,7 @@ static int parse_custom_edition_game(const char *line, unsigned long length, str
 	game->players = (short)players;
 	game->maximum_players = (short)maximum_players;
 	game->version = (unsigned short)version;
+	game->delta = sizes[15] == 5 && !memcmp(fields[15], "delta", 5);
 	return 1;
 }
 

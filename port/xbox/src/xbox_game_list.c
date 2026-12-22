@@ -58,7 +58,10 @@ so the list is whole before it: set_state); the main thread takes it into shown 
 the state is done, and only then may a new fetch start */
 static volatile LONG list_state = _list_idle;
 static int list_taken = 1;
-static struct game_list fetched;
+/* (from the heap for a fetch alone, 16 KB, and given back once the main
+thread has taken it: xbox_game_list_request, xbox_game_list_update) */
+static struct game_list *fetched_list;
+#define fetched (*fetched_list)
 static int list_error;
 static int list_status;
 /* the list came over HTTPS; HTTPS was refused for good (a key or a name) */
@@ -299,6 +302,14 @@ void xbox_game_list_request(void)
 	is taken) */
 	if (list_state == _list_fetching || !list_taken)
 		return;
+	if (!fetched_list && (fetched_list = malloc(sizeof(*fetched_list))) == NULL)
+	{
+		shown_error = GAME_LIST_ERROR_CONNECT;
+		shown_state = XBOX_GAME_LIST_FAILED;
+		error(ERROR_LOG, "game list: no memory for a fetch (%u KB)", (unsigned)(sizeof(*fetched_list) / 1024));
+		return;
+	}
+	memset(fetched_list, 0, sizeof(*fetched_list));
 	list_taken = 0;
 	shown_state = XBOX_GAME_LIST_FETCHING;
 	set_state(_list_fetching);
@@ -340,9 +351,13 @@ void xbox_game_list_update(void)
 		shown_state = XBOX_GAME_LIST_FAILED;
 		error(ERROR_LOG, "game list: could not get the list from %s (%s)", GAME_LIST_HOST,
 			game_list_error_string(list_error));
+		free(fetched_list);
+		fetched_list = NULL;
 		return;
 	}
 	memcpy(&shown, &fetched, sizeof(shown));
+	free(fetched_list);
+	fetched_list = NULL;
 	shown_error = GAME_LIST_OK;
 	shown_state = XBOX_GAME_LIST_READY;
 	error(ERROR_LOG, "game list: %d games from %s", shown.count,

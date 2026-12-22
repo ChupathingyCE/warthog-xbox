@@ -203,7 +203,8 @@ int game_list_is_coop(const struct game_list_game *game)
 	return 0;
 }
 
-int game_list_order(const struct game_list *list, unsigned char *order)
+int game_list_order(const struct game_list *list, unsigned char *order,
+	int (*joinable)(const struct game_list_game *game))
 {
 	int count = list->count, index, place, shown = 0;
 
@@ -211,12 +212,17 @@ int game_list_order(const struct game_list *list, unsigned char *order)
 		count = 0;
 	if (count > GAME_LIST_MAXIMUM_GAMES)
 		count = GAME_LIST_MAXIMUM_GAMES;
-	/* (an insertion sort: 64 games at most; co-op games left out, which the
-	console does not play: port/xbox/game/xbox_coop.c) */
+	/* (an insertion sort: 64 games at most; co-op games the console's
+	player would make more than 4 in left out, port/xbox/game/xbox_coop.c,
+	and the games this build can't join, as the desktop's lists leave them
+	out) */
 	for (index = 0; index < count; index++)
 	{
-		if (game_list_is_coop(&list->games[index]))
+		if ((game_list_is_coop(&list->games[index]) && list->games[index].players >= GAME_LIST_COOP_MOST_PLAYERS) ||
+			(joinable && !joinable(&list->games[index])))
+		{
 			continue;
+		}
 		for (place = shown; place > 0 && before(list, index, order[place - 1]); place--)
 			order[place] = order[place - 1];
 		order[place] = (unsigned char)index;

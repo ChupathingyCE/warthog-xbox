@@ -59,6 +59,19 @@ float sqrtf(float x)
 	return (float)sqrt(x);
 }
 
+double sin(double x);
+double cos(double x);
+
+float sinf(float x)
+{
+	return (float)sin(x);
+}
+
+float cosf(float x)
+{
+	return (float)cos(x);
+}
+
 /* the next float after x toward y */
 float nextafterf(float x, float y)
 {

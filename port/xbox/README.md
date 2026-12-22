@@ -247,9 +247,13 @@ The files in `port/xbox/src` supply what the later SDK does not:
 - `xbox_winsock_hooks.c`: the game's 12-byte `XNADDR` (the 2002 SDK's, and
   the wire's) to and from the 5933 SDK's 36-byte one, and
   `XNetStartupParams` at the 5933 library's 12 bytes (`port/include/xdk`).
-  The other SDK structures the game hands the libraries have the same size
-  in both; `XNetGetConfigStatus`'s is in no header, so the game's copy has
-  room to spare.
+  The other SDK structures the game hands the libraries have the same
+  layout in both; `XNetGetConfigStatus`'s is in no header, so the game's
+  copy has room to spare.
+- `xbox_sdk_layout.c` (with `port/xbox/game/xbox_sdk_layout.c` and
+  `port/xbox/include/xbox_sdk_layout.h`): the size and field offsets of
+  each of those structures, checked at build time against both sets of
+  headers. A header change that moves a field stops the build.
 
 `tools/xbox_sources.py` makes the pooled globals and the Bink stub from the
 Linux port's files. `port/linux/game/msvc_comdat.c` supplies the header
@@ -505,9 +509,10 @@ play. The game is on wire `chupa-44a`: it joins hosts of network versions 11
 through 44 (OpenCE's current one), the range the signed legacy table gives.
 Custom Edition maps play on a 128 MB console and, experimentally, on a
 64 MB one (`docs/custom-edition.md`).
-Network co-op is not built for the console (`game/xbox_coop.c`): co-op
-games are left out of its lists, and a game that turns co-op is left with
-a message. Known:
+Network co-op plays on the console, 4 players at most (`game/xbox_coop.c`):
+Multiplayer > ONLINE CO-OP hosts a campaign level, and System Link and ONLINE
+GAMES list co-op games with room for the console. A co-op game that grows
+past 4 players is left with a message. Known:
 
 - There is no Bink video (the movies are skipped).
 - The loading screen doesn't animate: the desktop's `loading_screen_step_due()`

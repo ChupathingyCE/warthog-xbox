@@ -26,12 +26,14 @@ whole wait: the game's datagrams for peers go out from the tunnel's thread */
 #define FD_SETSIZE 256
 
 #include <xtl.h>
+#include <stdarg.h>
 #include <stddef.h>
 #include <pthread.h>
 
-/* (the console's C runtime has _snprintf; port/xbox/src/xbox_port.c gives
-the C99 one) */
+/* (the console's C runtime has _snprintf and _vsnprintf; port/xbox/src/
+xbox_port.c gives the C99 ones) */
 int snprintf(char *buffer, size_t size, const char *format, ...);
+int vsnprintf(char *buffer, size_t size, const char *format, va_list arguments);
 
 /* to D:\debug.txt and the debug monitor; never an address (log_address.h) */
 void platform_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
