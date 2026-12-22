@@ -176,29 +176,53 @@ void display_error_text_deferred(const wchar_t *text, short local_player_index);
 void display_error_text_when_main_menu_loaded(const wchar_t *text);
 unsigned char main_menu_is_active(void);
 
+/* what the error dialog holds: four lines of about 28 letters, above its
+"Press START to Continue" */
+#define MESSAGE_DIALOG_LETTERS 110
+
 /* a message for the player (a map the game will not load, a game that could
 not be joined), from the game's thread: the console has no message box, so
 it is the menus' own error dialog, now at the main menu, or when the main
-menu is next up. The title is the log's alone (the dialog has none); blank
-lines between paragraphs become one line break, and the dialog wraps the
-rest */
+menu is next up. The dialog is small, so it gets the message's first
+paragraph, which is the reason (what follows a blank line is advice, a
+desktop message box's), cut at a word if that is still too long; the whole
+message, with its title, is debug.txt's */
 void platform_show_message(const char *title, const char *message)
 {
-	static wchar_t text[320];
-	int length = 0;
+	static wchar_t text[MESSAGE_DIALOG_LETTERS + 4];
+	const char *from;
+	int length = 0, ended = 0;
 
 	DbgPrint("halo: %s: %s\n", title, message);
-	for (; *message && length < (int)(sizeof(text) / sizeof(text[0])) - 1; message++)
+	platform_log("%s: %s", title, message);
+	for (from = message; *from && length < MESSAGE_DIALOG_LETTERS; from++)
 	{
-		if (*message == '\n' || *message == '\r')
+		if (*from == '\n' || *from == '\r')
 		{
-			if (length && text[length - 1] != L'\r')
-				text[length++] = L'\r';
+			/* (a blank line: the paragraph's end) */
+			if (from[1] == '\n' || (from[0] == '\r' && from[1] == '\n' && (from[2] == '\r' || from[2] == '\n')))
+			{
+				ended = 1;
+				break;
+			}
+			if (length && text[length - 1] != L' ')
+				text[length++] = L' ';
 		}
 		else
-			text[length++] = (wchar_t)(unsigned char)*message;
+			text[length++] = (wchar_t)(unsigned char)*from;
 	}
-	while (length && text[length - 1] == L'\r')
+	if (!ended && *from)
+	{
+		/* (cut at the last word that fits whole) */
+		while (length > MESSAGE_DIALOG_LETTERS / 2 && text[length - 1] != L' ')
+			length--;
+		while (length && text[length - 1] == L' ')
+			length--;
+		text[length++] = L'.';
+		text[length++] = L'.';
+		text[length++] = L'.';
+	}
+	while (length && text[length - 1] == L' ')
 		length--;
 	text[length] = 0;
 	if (!length)
