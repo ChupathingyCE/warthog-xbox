@@ -42,6 +42,10 @@ $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_parse.c
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_text.c -o "$OUT/text.o"
 $CC -Wall -Wextra $SAN -I$G/port/linux/src port/xbox/tests/game_list_test.c "$OUT/parse.o" "$OUT/text.o" -o "$OUT/game_list_test"
 "$OUT/game_list_test" 200000
+# (the fetch asks game_list_after_https before it asks the plain list, and
+# has no "refused for the rest of the run" switch to plain HTTP)
+grep -q 'game_list_after_https(1)' $SRC/xbox_game_list.c && ! grep -q 'plain HTTP for the rest' $SRC/xbox_game_list.c ||
+	{ echo "game list: a server refused over HTTPS must end the fetch"; exit 1; }
 # (every build asks the list for the games of up to its own players: a
 # stock build of 16 too, or it gets games of 32 it would leave)
 for players in 16 32; do

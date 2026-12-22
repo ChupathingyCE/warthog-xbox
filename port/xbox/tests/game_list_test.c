@@ -666,6 +666,16 @@ static void test_dns(void)
 	}
 }
 
+/* the server's key or name refused over HTTPS ends the fetch with its own
+error; a server not reached leaves the plain list to ask */
+static void test_after_https(void)
+{
+	CHECK(game_list_after_https(1) == GAME_LIST_ERROR_UNCHECKED);
+	CHECK(game_list_after_https(0) == GAME_LIST_OK);
+	CHECK(strstr(game_list_error_string(GAME_LIST_ERROR_UNCHECKED), "HTTPS check") != NULL);
+	CHECK(!strcmp(game_list_error_string(NUMBER_OF_GAME_LIST_ERRORS), "unknown error"));
+}
+
 int main(int argc, char **argv)
 {
 	long iterations = argc > 1 ? atol(argv[1]) : 200000;
@@ -675,6 +685,7 @@ int main(int argc, char **argv)
 	test_server_line();
 	test_text();
 	test_dns();
+	test_after_https();
 	fuzz(iterations);
 	if (failures)
 	{
