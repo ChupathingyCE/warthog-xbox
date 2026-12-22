@@ -9,6 +9,7 @@ port/xbox/src/xbox_p2p.c, the settings port/xbox/src/xbox_config.c.
 */
 
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/xbox_stack.h"
@@ -170,9 +171,66 @@ void xbox_log_flush(void)
 		error(3, "(%ld more lines not logged)", dropped);
 }
 
+/* (the game's error dialog: interface/ui_widget.c) */
+void display_error_text_deferred(const wchar_t *text, short local_player_index);
+void display_error_text_when_main_menu_loaded(const wchar_t *text);
+unsigned char main_menu_is_active(void);
+
+/* what the error dialog holds: four lines of about 22 letters in its larger font, above its
+"Press START to Continue" */
+#define MESSAGE_DIALOG_LETTERS 84
+
+/* a message for the player (a map the game will not load, a game that could
+not be joined), from the game's thread: the console has no message box, so
+it is the menus' own error dialog, now at the main menu, or when the main
+menu is next up. The dialog is small, so it gets the message's first
+paragraph, which is the reason (what follows a blank line is advice, a
+desktop message box's), cut at a word if that is still too long; the whole
+message, with its title, is debug.txt's */
 void platform_show_message(const char *title, const char *message)
 {
+	static wchar_t text[MESSAGE_DIALOG_LETTERS + 4];
+	const char *from;
+	int length = 0, ended = 0;
+
 	DbgPrint("halo: %s: %s\n", title, message);
+	platform_log("%s: %s", title, message);
+	for (from = message; *from && length < MESSAGE_DIALOG_LETTERS; from++)
+	{
+		if (*from == '\n' || *from == '\r')
+		{
+			/* (a blank line: the paragraph's end) */
+			if (from[1] == '\n' || (from[0] == '\r' && from[1] == '\n' && (from[2] == '\r' || from[2] == '\n')))
+			{
+				ended = 1;
+				break;
+			}
+			if (length && text[length - 1] != L' ')
+				text[length++] = L' ';
+		}
+		else
+			text[length++] = (wchar_t)(unsigned char)*from;
+	}
+	if (!ended && *from)
+	{
+		/* (cut at the last word that fits whole) */
+		while (length > MESSAGE_DIALOG_LETTERS / 2 && text[length - 1] != L' ')
+			length--;
+		while (length && text[length - 1] == L' ')
+			length--;
+		text[length++] = L'.';
+		text[length++] = L'.';
+		text[length++] = L'.';
+	}
+	while (length && text[length - 1] == L' ')
+		length--;
+	text[length] = 0;
+	if (!length)
+		return;
+	if (main_menu_is_active())
+		display_error_text_deferred(text, -1);
+	else
+		display_error_text_when_main_menu_loaded(text);
 }
 
 /* ---------- the trace switch: console.trace in D:\config.toml
