@@ -176,9 +176,9 @@ void display_error_text_deferred(const wchar_t *text, short local_player_index);
 void display_error_text_when_main_menu_loaded(const wchar_t *text);
 unsigned char main_menu_is_active(void);
 
-/* what the error dialog holds: four lines of about 28 letters, above its
+/* what the error dialog holds: four lines of about 22 letters in its larger font, above its
 "Press START to Continue" */
-#define MESSAGE_DIALOG_LETTERS 110
+#define MESSAGE_DIALOG_LETTERS 84
 
 /* a message for the player (a map the game will not load, a game that could
 not be joined), from the game's thread: the console has no message box, so
