@@ -208,11 +208,14 @@ enum
 	XBOX_GAME_LIST_NONE,
 	XBOX_GAME_LIST_FETCHING,
 	XBOX_GAME_LIST_READY,
-	XBOX_GAME_LIST_FAILED
+	XBOX_GAME_LIST_FAILED,
+	/* not fetched: network.online is off in config.toml */
+	XBOX_GAME_LIST_OFF
 };
 
 /* the list fetched once the network is up, on a thread of its own; again
-on a later call, once that one's list is taken (xbox_game_list_update) */
+on a later call, once that one's list is taken (xbox_game_list_update).
+With network.online off nothing is fetched (XBOX_GAME_LIST_OFF) */
 void xbox_game_list_request(void);
 /* the main thread's part, each loop: a list that came taken (and logged
 to debug.txt) */

@@ -1004,6 +1004,7 @@ static void browser_screen_render_list(
 	{
 		/* (why a fetch failed is debug.txt's: xbox_game_list.c) */
 		char const *words =
+			state == XBOX_GAME_LIST_OFF ? "Internet play is off." :
 			state == XBOX_GAME_LIST_FAILED ? "Could not reach the game list. Check your network settings." :
 			state == XBOX_GAME_LIST_FETCHING || !list ? "Getting the game list..." :
 			"No one is hosting right now.";

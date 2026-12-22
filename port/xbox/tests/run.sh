@@ -42,6 +42,14 @@ $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_parse.c
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_text.c -o "$OUT/text.o"
 $CC -Wall -Wextra $SAN -I$G/port/linux/src port/xbox/tests/game_list_test.c "$OUT/parse.o" "$OUT/text.o" -o "$OUT/game_list_test"
 "$OUT/game_list_test" 200000
+# (with network.online off the list's request starts no fetch: it reads the
+# setting before it makes the fetch's thread, and ONLINE GAMES says so)
+awk '/^void xbox_game_list_request/ { inside = 1 } inside && /config_boolean\("network.online"\)/ { asked = NR }
+	inside && /CreateThread/ { fetch = NR } inside && /^}/ { exit }
+	END { exit !(asked && fetch && asked < fetch) }' $SRC/xbox_game_list.c ||
+	{ echo "game list: the request does not read network.online before it fetches"; exit 1; }
+grep -q 'XBOX_GAME_LIST_OFF ? "Internet play is off."' port/xbox/game/xbox_browser_screen.c ||
+	{ echo "game list: ONLINE GAMES does not say that internet play is off"; exit 1; }
 # (every build asks the list for the games of up to its own players: a
 # stock build of 16 too, or it gets games of 32 it would leave)
 for players in 16 32; do

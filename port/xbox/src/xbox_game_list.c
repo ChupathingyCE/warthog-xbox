@@ -302,6 +302,18 @@ void xbox_game_list_request(void)
 	is taken) */
 	if (list_state == _list_fetching || !list_taken)
 		return;
+	/* (network.online off: no list, no Custom Edition games, no signed
+	table; the game has read config.toml by the time the screen asks) */
+	if (!config_boolean("network.online"))
+	{
+		static int off_logged;
+
+		if (!off_logged)
+			error(ERROR_LOG, "game list: not fetched (network.online is off)");
+		off_logged = 1;
+		shown_state = XBOX_GAME_LIST_OFF;
+		return;
+	}
 	if (!fetched_list && (fetched_list = malloc(sizeof(*fetched_list))) == NULL)
 	{
 		shown_error = GAME_LIST_ERROR_CONNECT;
