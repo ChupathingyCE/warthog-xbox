@@ -86,6 +86,9 @@ enum
 	GAME_LIST_ERROR_TIMEOUT,
 	GAME_LIST_ERROR_TOO_LARGE,
 	GAME_LIST_ERROR_HTTP,
+	/* the site's HTTPS key or name was not the one this build knows: no
+	list, over plain HTTP either */
+	GAME_LIST_ERROR_UNVERIFIED,
 	NUMBER_OF_GAME_LIST_ERRORS
 };
 
@@ -223,8 +226,11 @@ const struct game_list *xbox_game_list_get(int *lists);
 /* the site to ask (the list's host, else console.game_list_server's): 1 with
 its address, the Host: name and the port; the signed claim asks it too */
 int xbox_game_list_server(unsigned long *address, char *host, int host_size, unsigned short *port);
-/* the latest request's state (XBOX_GAME_LIST_...), and its error's words */
+/* the latest request's state (XBOX_GAME_LIST_...), its error's words, and
+whether it failed because the site could not be verified
+(GAME_LIST_ERROR_UNVERIFIED) */
 int xbox_game_list_state(void);
 const char *xbox_game_list_error(void);
+int xbox_game_list_unverified(void);
 
 #endif

@@ -1004,6 +1004,7 @@ static void browser_screen_render_list(
 	{
 		/* (why a fetch failed is debug.txt's: xbox_game_list.c) */
 		char const *words =
+			xbox_game_list_unverified() ? "The game list's server could not be verified. No list was taken." :
 			state == XBOX_GAME_LIST_FAILED ? "Could not reach the game list. Check your network settings." :
 			state == XBOX_GAME_LIST_FETCHING || !list ? "Getting the game list..." :
 			"No one is hosting right now.";
@@ -1048,6 +1049,7 @@ static void browser_screen_render_list(
 		else if (state == XBOX_GAME_LIST_FAILED && list && browser_screen.count)
 		{
 			text(font, _justify_left, &note_color, SCREEN_LEFT + CELL_INSET, y0, SCREEN_RIGHT, y1,
+				xbox_game_list_unverified() ? "Not refreshed: the server could not be verified." :
 				"Could not refresh the game list.");
 		}
 		snprintf(line, sizeof(line), "PAGE %d OF %d", page_first / rows + 1,

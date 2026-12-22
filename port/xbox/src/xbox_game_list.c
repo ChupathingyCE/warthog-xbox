@@ -4,8 +4,10 @@ XBOX_GAME_LIST.C
 The game list on the console (xbox_game_list.h): once the game's network is
 up (transport_initialize), a thread of its own fetches GET
 /v1/console/games over HTTPS from stats.chupathingy.org (xbox_https.c, the
-site's key pinned), or, when that fails, over plain HTTP from the list's
-host, and parses it; the main loop then takes it (xbox_game_list_get) for the
+site's key pinned), or, when that cannot be reached, over plain HTTP from
+the list's host, and parses it; a site whose key or name is not the pinned
+one is not asked over plain HTTP either: that fetch fails, and the screen
+says why; the main loop then takes it (xbox_game_list_get) for the
 Multiplayer menu's ONLINE GAMES (port/xbox/game/xbox_browser_screen.c),
 which asks again on X, and logs it to debug.txt. Nothing waits on it: the
 game goes on as if there were no list. Joining comes later (the top level
@@ -64,9 +66,8 @@ static struct game_list *fetched_list;
 #define fetched (*fetched_list)
 static int list_error;
 static int list_status;
-/* the list came over HTTPS; HTTPS was refused for good (a key or a name) */
+/* the list came over HTTPS */
 static int list_secure;
-static int https_refused;
 /* the main thread's (xbox_game_list_get): the last list that came, kept
 while a refresh fails */
 static struct game_list shown;
@@ -121,8 +122,10 @@ int xbox_game_list_server(unsigned long *address, char *host, int host_size, uns
 }
 
 /* the list over HTTPS from the site (its key pinned: docs/console-https.md):
-GAME_LIST_OK and the list, or another result and the plain HTTP list is
-asked instead */
+GAME_LIST_OK and the list; GAME_LIST_ERROR_UNVERIFIED when the site's key or
+name was refused, which is what someone answering in the site's place looks
+like, so nothing is asked over plain HTTP then; or another result and the
+plain HTTP list is asked instead */
 static int fetch_https(char *buffer)
 {
 	struct game_list_response response;
@@ -133,11 +136,12 @@ static int fetch_https(char *buffer)
 		&received, FETCH_TIMEOUT);
 	if (result != CONSOLE_HTTPS_OK)
 	{
-		DbgPrint("halo: game list: HTTPS: %s; asking over plain HTTP\n", console_https_error_string(result));
-		/* (a key or a name refused is refused again: plain HTTP for the rest
-		of this run) */
 		if (result == CONSOLE_HTTPS_ERROR_KEY || result == CONSOLE_HTTPS_ERROR_NAME)
-			https_refused = 1;
+		{
+			DbgPrint("halo: game list: HTTPS: %s; no list\n", console_https_error_string(result));
+			return GAME_LIST_ERROR_UNVERIFIED;
+		}
+		DbgPrint("halo: game list: HTTPS: %s; asking over plain HTTP\n", console_https_error_string(result));
 		return GAME_LIST_ERROR_CONNECT;
 	}
 	result = game_list_parse_response(buffer, received, &response);
@@ -166,11 +170,12 @@ static int fetch_once(char *buffer, int attempt)
 	list_status = 0;
 	list_secure = 0;
 	/* (HTTPS first, on each refresh's first try; a list that came over it
-	ends the fetch, anything else falls back) */
-	if (attempt == 1 && !https_refused && console_https_available())
+	ends the fetch, and so does a site that could not be verified; anything
+	else falls back) */
+	if (attempt == 1 && console_https_available())
 	{
 		result = fetch_https(buffer);
-		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT)
+		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT || result == GAME_LIST_ERROR_UNVERIFIED)
 			return result;
 		list_status = 0;
 	}
@@ -207,11 +212,10 @@ static void fetch_custom_edition_games(void)
 	char stack_buffer[CUSTOM_EDITION_LIST_STACK_SIZE];
 	unsigned long size;
 
-	if (!platform_ce_tag_cache_ready || https_refused || !console_https_available())
+	if (!platform_ce_tag_cache_ready || !console_https_available())
 	{
 		platform_log("game list: no Custom Edition games asked for (%s)", !platform_ce_tag_cache_ready ?
-			"no Custom Edition tag cache" :
-			https_refused ? "HTTPS refused" : "no HTTPS");
+			"no Custom Edition tag cache" : "no HTTPS");
 		return;
 	}
 	/* (a 64 MB console has no 48 KB of heap to spare: the list's thread's stack
@@ -259,12 +263,12 @@ static unsigned long __stdcall game_list_thread_body(void *parameter)
 		return 0;
 	}
 	xbox_https_start();
-	DbgPrint("halo: game list: getting %s%s\n", https_refused ? "http://" GAME_LIST_HOST : "https://" CONSOLE_HTTPS_SITE,
-		GAME_LIST_PATH);
+	DbgPrint("halo: game list: getting %s%s\n", console_https_available() ? "https://" CONSOLE_HTTPS_SITE :
+		"http://" GAME_LIST_HOST, GAME_LIST_PATH);
 	for (attempt = 1; attempt <= ATTEMPTS; attempt++)
 	{
 		result = fetch_once(buffer, attempt);
-		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT)
+		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT || result == GAME_LIST_ERROR_UNVERIFIED)
 			break;
 		DbgPrint("halo: game list: try %d of %d: %s%s\n", attempt, ATTEMPTS, game_list_error_string(result),
 			result == GAME_LIST_ERROR_HTTP ? " (an HTTP error status)" : "");
@@ -395,4 +399,9 @@ int xbox_game_list_state(void)
 const char *xbox_game_list_error(void)
 {
 	return game_list_error_string(shown_error);
+}
+
+int xbox_game_list_unverified(void)
+{
+	return shown_state == XBOX_GAME_LIST_FAILED && shown_error == GAME_LIST_ERROR_UNVERIFIED;
 }
