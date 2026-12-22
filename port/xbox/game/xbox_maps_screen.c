@@ -41,6 +41,8 @@ browser's thread's (port/xbox/browser/xbox_maps.c): the menus go on while it run
 
 /* (ui_widget.c's) */
 long ui_widget_online_games_font(boolean heading);
+/* (D:\config.toml's, port/xbox/src/xbox_config.c) */
+int config_boolean(char const *name);
 /* (xbox_texture_cache.c's) */
 void texture_cache_map_browser_bitmap(struct bitmap_data *bitmap, void *pixels, short size);
 
@@ -122,6 +124,8 @@ static struct
 	/* the packs: the one picked */
 	short pack_row;
 	boolean packs_loaded;
+	/* network.online off when the screen opened: nothing is fetched */
+	boolean offline;
 	/* a row picked since, whose details wait */
 	long detail_wanted;
 	unsigned long picked_time;
@@ -272,6 +276,14 @@ static void run_wanted(
 	}
 	if (xbox_maps_busy())
 		return;
+	/* (internet play off: the archive is not asked, as ONLINE GAMES' list
+	isn't) */
+	if (maps_screen.offline)
+	{
+		maps_screen.want_page = FALSE;
+		maps_screen.want_packs = FALSE;
+		return;
+	}
 	take_picture();
 	take_detail();
 	if (maps_screen.want_page)
@@ -477,6 +489,7 @@ void maps_screen_open(
 	}
 	maps_screen.active = TRUE;
 	maps_screen.opened_time = system_milliseconds();
+	maps_screen.offline = !config_boolean("network.online");
 	maps_screen.want_page = TRUE;
 	maps_screen.packs_loaded = FALSE;
 	maps_screen.want_packs = FALSE;
@@ -961,6 +974,22 @@ static void draw_under_list(
 	text(font, _justify_right, head_color, SCREEN_LEFT, y, SCREEN_RIGHT - CELL_INSET, y1, line);
 }
 
+/* what an empty list says: internet play off, the last fetch's failure, or
+what the tab says when nothing failed */
+static char const *empty_list_text(
+	char const *waiting,
+	char const *settled)
+{
+	int failed = 0;
+	char const *status = xbox_maps_status(&failed, NULL);
+
+	if (maps_screen.offline)
+		return "Internet play is off.";
+	if (!xbox_maps_busy() && !maps_screen.want_page && !maps_screen.want_packs && failed && status[0])
+		return status;
+	return settled ? settled : waiting;
+}
+
 static char const *state_word(
 	int state)
 {
@@ -1001,8 +1030,8 @@ static void draw_ce(
 	if (!count)
 	{
 		text(font, _justify_center, dim_color, SCREEN_LEFT, LIST_TOP + ROW_HEIGHT * 2, SCREEN_RIGHT, LIST_TOP + ROW_HEIGHT * 3,
-			maps_screen.query[0] && !maps_screen.want_page && !xbox_maps_busy() ?
-				"No maps found. X searches again, B shows them all." : "Getting the archive...");
+			empty_list_text("Getting the archive...", maps_screen.query[0] && !maps_screen.want_page && !xbox_maps_busy() ?
+				"No maps found. X searches again, B shows them all." : NULL));
 	}
 	for (row = 0; !maps_screen.want_page && row < count && row < XBOX_MAPS_ROWS; row++)
 	{
@@ -1112,7 +1141,8 @@ static void draw_packs(
 	if (!count)
 	{
 		text(font, _justify_center, dim_color, SCREEN_LEFT, LIST_TOP + ROW_HEIGHT * 2, SCREEN_RIGHT, LIST_TOP + ROW_HEIGHT * 3,
-			maps_screen.packs_loaded && !xbox_maps_busy() ? "No packs in the store yet." : "Getting the list...");
+			empty_list_text("Getting the list...", maps_screen.packs_loaded && !xbox_maps_busy() && !maps_screen.want_packs ?
+				"No packs in the store yet." : NULL));
 	}
 	for (row = 0; !maps_screen.want_packs && row < XBOX_MAPS_ROWS && first + row < count; row++)
 	{
