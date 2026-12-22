@@ -373,6 +373,10 @@ typedef struct
 	FILE *file;
 	blake2b_ctx hash;
 	unsigned long done, total;
+	/* the file's size as the list gave it (over https), and 1 once more
+	than that was offered */
+	unsigned long listed;
+	int over;
 	const char *name;
 	ce_progress_proc progress;
 	void *context;
@@ -380,7 +384,12 @@ typedef struct
 
 static void download_size(unsigned long size, void *context)
 {
-	((ce_download *)context)->total = size;
+	ce_download *d = (ce_download *)context;
+
+	d->total = size;
+	// an answer that says its longer than the lists file is not the lists file
+	if (size > d->listed)
+		d->over = 1;
 }
 
 static int download_body(const char *data, int length, void *context)
@@ -389,6 +398,12 @@ static int download_body(const char *data, int length, void *context)
 
 	if (xbox_maps_cancel)
 		return 0;
+	// never past the lists size: stopped here, not after the disk is full
+	if (d->over || length < 0 || !ce_download_fits(d->done, (unsigned long)length, d->listed))
+	{
+		d->over = 1;
+		return 0;
+	}
 	if (fwrite(data, 1, length, d->file) != (size_t)length)
 		return 0;
 	// hash it as it comes, no second pass over a 300mb map
@@ -428,11 +443,19 @@ int ce_install(const char *base, const char *game, ce_detail *detail, ce_progres
 		}
 		blake2b_init(&d.hash, 32);
 		d.done = d.total = 0;
+		d.listed = m->size;
+		d.over = 0;
 		d.name = m->file;
 		d.progress = progress;
 		d.context = context;
 		status = http_get(url, download_size, download_body, &d, error, error_size);
 		fclose(d.file);
+		if (d.over)
+		{
+			snprintf(error, error_size, "%s is larger than the list says: deleted", m->file);
+			plat_remove(path);
+			return 0;
+		}
 		if (status != 200)
 		{
 			plat_remove(path);

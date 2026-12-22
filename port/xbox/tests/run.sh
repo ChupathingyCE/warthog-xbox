@@ -87,6 +87,14 @@ $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN port/xbox/tests/coop_name_test
 "$OUT/coop_name_test"
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN port/xbox/tests/mix_bins_test.c $SRC/xbox_mix_bins.c \
 	-o "$OUT/mix_bins_test"
+# a Custom Edition map's download stops at the size its list gave (ce.h's
+# ce_download_fits, asked by ce.c before each piece is written)
+$CC -Wall -Wextra $SAN port/xbox/tests/download_bound_test.c -o "$OUT/download_bound_test"
+"$OUT/download_bound_test"
+awk '/^static int download_body/ { inside = 1 } inside && /ce_download_fits/ { asked = NR }
+	inside && /fwrite/ { written = NR } inside && /^}/ { exit }
+	END { exit !(asked && written && asked < written) }' port/xbox/browser/ce.c ||
+	{ echo "map browser: a download is not checked against its listed size before it is written"; exit 1; }
 "$OUT/mix_bins_test"
 # (the console's snprintf under its own names, beside the host's)
 $CC -std=c99 -pedantic -Wall -Wextra -Werror $SAN -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 \
