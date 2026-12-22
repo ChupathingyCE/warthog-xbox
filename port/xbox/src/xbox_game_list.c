@@ -4,8 +4,9 @@ XBOX_GAME_LIST.C
 The game list on the console (xbox_game_list.h): once the game's network is
 up (transport_initialize), a thread of its own fetches GET
 /v1/console/games over HTTPS from stats.chupathingy.org (xbox_https.c, the
-site's key pinned), or, when that fails, over plain HTTP from the list's
-host, and parses it; the main loop then takes it (xbox_game_list_get) for the
+site's key pinned), or, when the site is not reached that way, over plain
+HTTP from the list's host, and parses it (a key or a name refused ends the
+fetch: no list is taken from a server that did not pass the check); the main loop then takes it (xbox_game_list_get) for the
 Multiplayer menu's ONLINE GAMES (port/xbox/game/xbox_browser_screen.c),
 which asks again on X, and logs it to debug.txt. Nothing waits on it: the
 game goes on as if there were no list. Joining comes later (the top level
@@ -64,7 +65,8 @@ static struct game_list *fetched_list;
 #define fetched (*fetched_list)
 static int list_error;
 static int list_status;
-/* the list came over HTTPS; HTTPS was refused for good (a key or a name) */
+/* the list came over HTTPS; HTTPS was refused in this fetch (a key or a
+name): the fetch ends, and the next one asks over HTTPS again */
 static int list_secure;
 static int https_refused;
 /* the main thread's (xbox_game_list_get): the last list that came, kept
@@ -133,12 +135,13 @@ static int fetch_https(char *buffer)
 		&received, FETCH_TIMEOUT);
 	if (result != CONSOLE_HTTPS_OK)
 	{
-		DbgPrint("halo: game list: HTTPS: %s; asking over plain HTTP\n", console_https_error_string(result));
-		/* (a key or a name refused is refused again: plain HTTP for the rest
-		of this run) */
-		if (result == CONSOLE_HTTPS_ERROR_KEY || result == CONSOLE_HTTPS_ERROR_NAME)
-			https_refused = 1;
-		return GAME_LIST_ERROR_CONNECT;
+		/* (a key or a name refused: the server is not the list's as far as
+		this console can tell, and no list is taken from it, over plain HTTP
+		either) */
+		https_refused = result == CONSOLE_HTTPS_ERROR_KEY || result == CONSOLE_HTTPS_ERROR_NAME;
+		DbgPrint("halo: game list: HTTPS: %s; %s\n", console_https_error_string(result),
+			https_refused ? "no list this time" : "asking over plain HTTP");
+		return https_refused ? game_list_after_https(1) : GAME_LIST_ERROR_CONNECT;
 	}
 	result = game_list_parse_response(buffer, received, &response);
 	if (result != GAME_LIST_OK)
@@ -167,13 +170,16 @@ static int fetch_once(char *buffer, int attempt)
 	list_secure = 0;
 	/* (HTTPS first, on each refresh's first try; a list that came over it
 	ends the fetch, anything else falls back) */
-	if (attempt == 1 && !https_refused && console_https_available())
+	if (attempt == 1 && console_https_available())
 	{
+		https_refused = 0;
 		result = fetch_https(buffer);
-		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT)
+		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT || result == GAME_LIST_ERROR_UNCHECKED)
 			return result;
 		list_status = 0;
 	}
+	if (https_refused)
+		return game_list_after_https(1);
 	if (!xbox_game_list_server(&address, host, sizeof(host), &port))
 		return GAME_LIST_ERROR_RESOLVE;
 	result = game_list_fetch(address, port, host, GAME_LIST_PATH, buffer, GAME_LIST_RESPONSE_SIZE, &received,
@@ -259,12 +265,12 @@ static unsigned long __stdcall game_list_thread_body(void *parameter)
 		return 0;
 	}
 	xbox_https_start();
-	DbgPrint("halo: game list: getting %s%s\n", https_refused ? "http://" GAME_LIST_HOST : "https://" CONSOLE_HTTPS_SITE,
-		GAME_LIST_PATH);
+	DbgPrint("halo: game list: getting %s%s\n",
+		console_https_available() ? "https://" CONSOLE_HTTPS_SITE : "http://" GAME_LIST_HOST, GAME_LIST_PATH);
 	for (attempt = 1; attempt <= ATTEMPTS; attempt++)
 	{
 		result = fetch_once(buffer, attempt);
-		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT)
+		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT || result == GAME_LIST_ERROR_UNCHECKED)
 			break;
 		DbgPrint("halo: game list: try %d of %d: %s%s\n", attempt, ATTEMPTS, game_list_error_string(result),
 			result == GAME_LIST_ERROR_HTTP ? " (an HTTP error status)" : "");
@@ -407,4 +413,9 @@ int xbox_game_list_state(void)
 const char *xbox_game_list_error(void)
 {
 	return game_list_error_string(shown_error);
+}
+
+int xbox_game_list_unchecked(void)
+{
+	return shown_error == GAME_LIST_ERROR_UNCHECKED;
 }

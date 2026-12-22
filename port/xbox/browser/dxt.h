@@ -15,7 +15,11 @@
 
 #include <stdint.h>
 
-/* the dds in data scaled into out (w x h): 1, or 0 if it isn't a dxt1 dds */
+/* the most a picture's width or height may be: a larger one is not read */
+#define DXT_MAXIMUM_SIDE 4096
+
+/* the dds in data scaled into out (w x h): 1, or 0 if it isn't a dxt1 dds
+(or is larger than DXT_MAXIMUM_SIDE a side, or than its data) */
 int dxt_thumbnail(const unsigned char *data, unsigned long size, uint32_t *out, int w, int h);
 
 /* the same, the black bars the store padded it with cut off and the rest as big
