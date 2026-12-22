@@ -32,11 +32,17 @@ static const char *const error_strings[NUMBER_OF_GAME_LIST_ERRORS] =
 	"timed out",
 	"the response is too large",
 	"the server refused",
+	"the list's server did not pass the HTTPS check",
 };
 
 const char *game_list_error_string(int error)
 {
 	return error >= 0 && error < NUMBER_OF_GAME_LIST_ERRORS ? error_strings[error] : "unknown error";
+}
+
+int game_list_after_https(int refused)
+{
+	return refused ? GAME_LIST_ERROR_UNCHECKED : GAME_LIST_OK;
 }
 
 /* ---------- lines */
