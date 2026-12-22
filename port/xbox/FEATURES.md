@@ -14,7 +14,7 @@ one; a feature that would is to ask for it through the memory class
 
 | Feature | PC | Xbox | Why, or the plan |
 | --- | --- | --- | --- |
-| Online Games (the game list) and joining | Yes | Yes | The console's own screen (`game/xbox_browser_screen.c`), over HTTPS (plain HTTP if HTTPS fails) |
+| Online Games (the game list) and joining | Yes | Yes | The console's own screen (`game/xbox_browser_screen.c`), over HTTPS (plain HTTP if the site cannot be reached over HTTPS; no list if its key or name is refused) |
 | Hosting a listed internet game | Yes | Not yet | The console hosts System Link; its games are not listed and PCs do not join it over the internet yet |
 | Invite links | Yes | Yes, from `console.join` | No clipboard on a console |
 | Cross-play with PCs and OpenCE | Yes | Yes | Up to 32 players in test builds (16 in a build without `--console-players 32`), network versions as `README.md` says |

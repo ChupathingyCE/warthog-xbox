@@ -38,10 +38,30 @@ OUT=build/xbox-tests
 SAN="-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined"
 SRC=port/xbox/src
 mkdir -p "$OUT"
+echo 'int main(void) { return 0; }' > "$OUT/probe32.c"
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_parse.c -o "$OUT/parse.o"
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -c $SRC/xbox_game_list_text.c -o "$OUT/text.o"
 $CC -Wall -Wextra $SAN -I$G/port/linux/src port/xbox/tests/game_list_test.c "$OUT/parse.o" "$OUT/text.o" -o "$OUT/game_list_test"
 "$OUT/game_list_test" 200000
+# (with network.online off the list's request starts no fetch: it reads the
+# setting before it makes the fetch's thread, and ONLINE GAMES says so)
+awk '/^void xbox_game_list_request/ { inside = 1 } inside && /config_boolean\("network.online"\)/ { asked = NR }
+	inside && /CreateThread/ { fetch = NR } inside && /^}/ { exit }
+	END { exit !(asked && fetch && asked < fetch) }' $SRC/xbox_game_list.c ||
+	{ echo "game list: the request does not read network.online before it fetches"; exit 1; }
+grep -q 'XBOX_GAME_LIST_OFF ? "Internet play is off."' port/xbox/game/xbox_browser_screen.c ||
+	{ echo "game list: ONLINE GAMES does not say that internet play is off"; exit 1; }
+# (the fetch asks game_list_after_https before it asks the plain list, and
+# has no "refused for the rest of the run" switch to plain HTTP)
+grep -q 'game_list_after_https(1)' $SRC/xbox_game_list.c && ! grep -q 'plain HTTP for the rest' $SRC/xbox_game_list.c ||
+	{ echo "game list: a server refused over HTTPS must end the fetch"; exit 1; }
+# the map browser's picture reader: a picture larger than its data, or than
+# DXT_MAXIMUM_SIDE a side, is not read (-m32: the console's 32-bit sizes, where
+# the compiler can)
+M32=-m32
+$CC $M32 $SAN "$OUT/probe32.c" -o "$OUT/probe32" 2>/dev/null || M32=
+$CC -Wall -Wextra $SAN $M32 port/xbox/tests/dxt_test.c port/xbox/browser/dxt.c -o "$OUT/dxt_test"
+"$OUT/dxt_test"
 # (every build asks the list for the games of up to its own players: a
 # stock build of 16 too, or it gets games of 32 it would leave)
 for players in 16 32; do
@@ -75,6 +95,14 @@ $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN port/xbox/tests/coop_name_test
 "$OUT/coop_name_test"
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN port/xbox/tests/mix_bins_test.c $SRC/xbox_mix_bins.c \
 	-o "$OUT/mix_bins_test"
+# a Custom Edition map's download stops at the size its list gave (ce.h's
+# ce_download_fits, asked by ce.c before each piece is written)
+$CC -Wall -Wextra $SAN port/xbox/tests/download_bound_test.c -o "$OUT/download_bound_test"
+"$OUT/download_bound_test"
+awk '/^static int download_body/ { inside = 1 } inside && /ce_download_fits/ { asked = NR }
+	inside && /fwrite/ { written = NR } inside && /^}/ { exit }
+	END { exit !(asked && written && asked < written) }' port/xbox/browser/ce.c ||
+	{ echo "map browser: a download is not checked against its listed size before it is written"; exit 1; }
 "$OUT/mix_bins_test"
 # (the console's snprintf under its own names, beside the host's)
 $CC -std=c99 -pedantic -Wall -Wextra -Werror $SAN -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 \
