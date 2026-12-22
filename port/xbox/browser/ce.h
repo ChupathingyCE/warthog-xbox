@@ -88,4 +88,12 @@ int ce_install(const char *base, const char *game, ce_detail *detail, ce_progres
 	char *error, int error_size);
 int ce_remove(const char *game, ce_detail *detail, char *error, int error_size);
 
+/* 1 while length more bytes fit a download of done bytes whose file the
+list says is listed bytes: a download is stopped at the first piece that
+would pass it, before the piece is written */
+static inline int ce_download_fits(unsigned long done, unsigned long length, unsigned long listed)
+{
+	return done <= listed && length <= listed - done;
+}
+
 #endif
