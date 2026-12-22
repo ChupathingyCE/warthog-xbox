@@ -83,4 +83,14 @@ second, the zoom's at 20 */
 /* (and the audio probe's, whose seconds went as a double: main.c) */
 #include "port/linux/game/audio_probe.h"
 
+/* the engine's calls into a game mode this console builds without: nothing
+(the game's header, in a game that has it; as halo_linux_prefix.h) */
+#if defined(__has_include)
+#if __has_include("port/linux/include/halo2_hooks.h")
+#include "port/linux/include/halo2_hooks.h"
+#endif
+#endif
+/* (the C runtime has none: game/xbox_shadowrun_left_out.c) */
+int _putenv_s(char const *name, char const *value);
+
 #endif

@@ -312,6 +312,13 @@ XBOX_PORT_GAME_SOURCES = [
     # not in this build (ark_mode.c without HALO_ARK: never on), so the
     # Xbox is Halo 1
     "titles.c", "ark_mode.c",
+    # (and the mode titles.c asks in a newer game: never on here either;
+    # skipped where the game has no such file)
+    "halo2_mode.c",
+    # whether a determinism check runs (player_control.c and the server ask
+    # since the game's #3017): its empty answers here, the console having no
+    # network test (HALO_CONSOLE_NO_NETWORK_TEST)
+    "determinism_check.c",
 ]
 # network co-op on the console (halo_console_features.h): ONLINE CO-OP in the
 # Xbox's menus, and co-op games of 4 players at most, for a 64 MB console's
@@ -583,6 +590,8 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     # so it plays with them; PAL tags; frame interpolation), but not their
     # screens of the game list, which draw through their platform layer
     for name in XBOX_PORT_GAME_SOURCES:
+        if not (game / PORT_LINUX_GAME / name).is_file():
+            continue
         # (a Custom Edition map's converted vertices: port/xbox/src/xbox_ce_files.c)
         vertex_flags = ["-DXPhysicalAlloc=xbox_ce_vertex_alloc", "-DXPhysicalFree=xbox_ce_vertex_free"] \
             if name in ("ce_bsp.c", "ce_models.c") else []

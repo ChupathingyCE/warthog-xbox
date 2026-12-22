@@ -61,4 +61,7 @@ int WSAAPI halo_xbox_sendto(SOCKET socket, const char *buffer, int length, int f
 #define halo_ws_htons htons
 #define halo_ws_ntohs ntohs
 
+/* (the C runtime has none: game/xbox_shadowrun_left_out.c) */
+int _putenv_s(char const *name, char const *value);
+
 #endif
