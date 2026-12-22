@@ -278,6 +278,13 @@ static void loopback_source(void *address, const int *address_length)
 	}
 }
 
+/* (the desktop's test games moved to other ports on one machine: a console
+has its own ports) */
+void posix_socket_set_port_base(int base)
+{
+	(void)base;
+}
+
 int posix_socket_last_error(void)
 {
 	return WSAGetLastError();

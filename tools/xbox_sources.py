@@ -78,6 +78,11 @@ def _active(text: str, start: int, end: int):
         line_end = end if line_end < 0 else line_end + 1
         directive = text[i:line_end].lstrip()
         if directive.startswith("#"):
+            # (a directive's own lines, a macro's definition: its
+            # backslashed lines too)
+            while line_end < end and text[i:line_end].rstrip("\n").endswith("\\"):
+                next_end = text.find("\n", line_end, end)
+                line_end = end if next_end < 0 else next_end + 1
             word = re.match(r"#\s*(\w+)", directive)
             word = word[1] if word else ""
             if word in ("if", "ifdef", "ifndef"):
@@ -138,6 +143,12 @@ def config(source: Path) -> str:
             break
         if view.startswith("/*", i):
             i = view.index("*/", i) + 2
+            continue
+        macro = re.match(r"[A-Za-z_]\w*\s*\(", view[i:i + 200])
+        if macro:
+            # (a macro's settings, as its definition has them: their help
+            # kept)
+            i = _scan(view, i + macro.end(), ")") + 1
             continue
         if view[i] != "{":
             line = text.count("\n", 0, positions[i]) + 1

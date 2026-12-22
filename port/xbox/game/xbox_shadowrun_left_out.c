@@ -328,6 +328,14 @@ char *getenv(char const *name)
 	return NULL;
 }
 
+/* (and nothing sets a variable: the game clears one it has read) */
+int _putenv_s(char const *name, char const *value)
+{
+	(void)name;
+	(void)value;
+	return 0;
+}
+
 /* (the x87's own rounding, the current mode's: to nearest, ties to even) */
 long lrintf(float value)
 {
