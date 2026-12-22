@@ -264,9 +264,10 @@ inline functions that units call through a prototype.
 At the start, once the network is up, a thread of the game's own gets the
 game list from `https://stats.chupathingy.org/v1/console/games`, over the
 game's console HTTPS client (`src/xbox_https.c`, the site's key pinned). If
-HTTPS fails, it asks `http://warthog.milenko.org` over plain HTTP instead,
-and a pin or name that is refused keeps it on plain HTTP for the rest of
-the run. A console that plays Custom Edition maps also asks the desktop
+the site cannot be reached over HTTPS, it asks `http://warthog.milenko.org`
+over plain HTTP instead. If the site's pin or name is refused, the fetch
+ends there: no list is taken, ONLINE GAMES says so, and the next refresh
+asks over HTTPS again. A console that plays Custom Edition maps also asks the desktop
 list over HTTPS for its Custom Edition games. The game logs the list, to the debug monitor as
 `halo: game list:` lines and to `debug.txt` as `game list:` lines. Nothing
 waits on it. Multiplayer's ONLINE GAMES shows it (`game/xbox_browser_screen.c`).
