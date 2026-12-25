@@ -375,7 +375,9 @@ def build(ref: str, folder: Path, configure: List[str], jobs: int, epoch: str) -
             (folder / name).symlink_to(ROOT / name)
     commit = subprocess.run(["git", "-C", str(game), "rev-parse", "--verify", f"{ref}^{{commit}}"],
                             stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
-    run(["git", "-C", str(game), "worktree", "add", "--detach", str(folder / "chupathingyce"), commit], ROOT)
+    # (a folder an earlier run left, --keep's, or one removed by hand)
+    subprocess.run(["git", "-C", str(game), "worktree", "prune"], check=False)
+    run(["git", "-C", str(game), "worktree", "add", "--force", "--detach", str(folder / "chupathingyce"), commit], ROOT)
     run([sys.executable, "chupathingyce/configure.py", "--console-port", "port/xbox", *configure], folder)
     run(["ninja", "-j", str(jobs), "xbox"], folder, env)
     return folder / "build" / "xbox" / "obj"
