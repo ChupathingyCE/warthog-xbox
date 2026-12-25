@@ -33,6 +33,7 @@ and a co-op game 4; one for System Link alone takes the console's 16.
 
 int snprintf(char *buffer, size_t size, const char *format, ...);
 void platform_log(const char *format, ...);
+unsigned long xbox_memory_free(void);
 int delta_legacy_announce(void);
 unsigned int title_advertised_version(unsigned int version);
 void xbox_game_list_host_frame(void);
@@ -125,25 +126,43 @@ static boolean hosted_game(
 	return TRUE;
 }
 
-/* debug.txt's line for a game hosted over the network, once a game and
-when its most players change: how many it takes, and for whom */
+/* debug.txt's lines for a game hosted over the network: how many players
+it takes and for whom, once a game and when its most players change; and
+the memory free as its players come and go (a 64 MB console's margin) */
 static void log_hosting(
 	void)
 {
-	static int logged_maximum;
+	static int logged_maximum, logged_players = -1;
 	struct network_game *game = hosting_network_game() ? network_game_get_game() : NULL;
 	int maximum = game ? game->maximum_players : 0;
+	int players = game ? game->player_count : -1;
 
-	if (maximum == logged_maximum)
-		return;
-	logged_maximum = maximum;
-	if (maximum)
+	if (maximum != logged_maximum)
 	{
-		platform_log("hosting: a game of %d players at most, %s", maximum,
-			console_host_online() ? "for the internet too (listed online)" :
-			config_boolean("network.online") ? "for System Link (network.list_hosted_games is off)" :
-			"for System Link (internet play is off)");
+		logged_maximum = maximum;
+		if (maximum)
+		{
+			platform_log("hosting: a game of %d players at most, %s", maximum,
+				console_host_online() ? "for the internet too (listed online)" :
+				config_boolean("network.online") ? "for System Link (network.list_hosted_games is off)" :
+				"for System Link (internet play is off)");
+		}
 	}
+	if (players != logged_players)
+	{
+		logged_players = players;
+		if (players >= 0)
+			platform_log("hosting: %d of %d players, %lu KB free", players, maximum, xbox_memory_free() / 1024);
+	}
+#ifdef XBOX_HOST_MEASURE
+	/* (a measuring build's: the memory free while hosting, every 10 seconds) */
+	{
+		static unsigned long frames;
+
+		if (game && !(++frames % 300))
+			platform_log("hosting: measure: %d of %d players, %lu KB free", players, maximum, xbox_memory_free() / 1024);
+	}
+#endif
 }
 
 /* (xbox_game_list.c's xbox_game_list_update, each main loop) */
