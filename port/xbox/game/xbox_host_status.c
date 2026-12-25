@@ -116,7 +116,11 @@ void xbox_game_list_host_frame(
 }
 
 /* the host's lobby line while it waits for players: who can join it. NULL
-for none (not a co-op game this console hosts over the network) */
+for none (not a co-op game this console hosts over the network). The
+Xbox's status box shows about 13 letters: "Online is off" (internet play
+off: System Link only), "No internet", "Not listed" (network.list_hosted_games
+off), "Can't list it", "Low memory", "Strict NAT" (listed, but players
+behind some routers can't reach this one) */
 wchar_t const *console_host_status_text(
 	void)
 {
@@ -129,22 +133,22 @@ wchar_t const *console_host_status_text(
 		return NULL;
 	}
 	if (!config_boolean("network.online"))
-		return L"System Link only: online play is off";
+		return L"Online is off";
 	if (!p2p_invite_link(link, sizeof(link)) || !p2p_hosting_reach(&reach) || !reach.settled)
-		return L"Checking your network...";
+		return L"Checking...";
 	if (!reach.stun_answers)
-		return L"Can't reach the internet: System Link only";
+		return L"No internet";
 	if (!config_boolean("network.list_hosted_games"))
-		return L"Not listed online: System Link only";
+		return L"Not listed";
 	switch (xbox_host_list_state())
 	{
 	case XBOX_HOST_LIST_LISTED:
-		return reach.strict ? L"Listed online. Your network may block some players" : L"Listed online";
+		return reach.strict ? L"Strict NAT" : L"Listed online";
 	case XBOX_HOST_LIST_FAILED:
-		return L"Couldn't list the game: System Link only";
+		return L"Can't list it";
 	case XBOX_HOST_LIST_NO_MEMORY:
-		return L"Not listed yet: low memory";
+		return L"Low memory";
 	default:
-		return L"Listing the game online...";
+		return L"Listing...";
 	}
 }
