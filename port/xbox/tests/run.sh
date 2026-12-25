@@ -116,6 +116,8 @@ python3 port/xbox/tests/easy_build_test.py
 # baselines themselves still read
 python3 port/xbox/tests/size_test.py > "$OUT/size_test.txt" 2>&1 || { cat "$OUT/size_test.txt"; exit 1; }
 python3 -c 'import json, sys; json.load(open(sys.argv[1]))["sections"]' baseline/xbox-size.json
+# two builds' objects compared (tools/xbox_objcmp.py), on made-up objects
+python3 port/xbox/tests/objcmp_test.py > "$OUT/objcmp_test.txt" 2>&1 || { cat "$OUT/objcmp_test.txt"; exit 1; }
 # D:\config.toml: port_config.c as the console builds it, beside a stand-in
 # for its platform.h, run in a folder where "d:\config.toml" is a name
 # (and the help of the settings the Xbox doesn't write left out, as
