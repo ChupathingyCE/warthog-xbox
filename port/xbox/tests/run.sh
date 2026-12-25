@@ -112,6 +112,10 @@ $CC -std=c99 -Wall -Wextra -Werror $SAN port/xbox/tests/printf_test.c "$OUT/prin
 "$OUT/printf_test"
 python3 port/xbox/tests/package_test.py
 python3 port/xbox/tests/easy_build_test.py
+# the size and memory baselines' checks (tools/xbox_size.py), and the
+# baselines themselves still read
+python3 port/xbox/tests/size_test.py > "$OUT/size_test.txt" 2>&1 || { cat "$OUT/size_test.txt"; exit 1; }
+python3 -c 'import json, sys; json.load(open(sys.argv[1]))["sections"]' baseline/xbox-size.json
 # D:\config.toml: port_config.c as the console builds it, beside a stand-in
 # for its platform.h, run in a folder where "d:\config.toml" is a name
 # (and the help of the settings the Xbox doesn't write left out, as
