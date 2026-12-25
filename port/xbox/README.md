@@ -513,7 +513,14 @@ Custom Edition maps play on a 128 MB console and, experimentally, on a
 Network co-op plays on the console, 4 players at most (`game/xbox_coop.c`):
 Multiplayer > ONLINE CO-OP hosts a campaign level, and System Link and ONLINE
 GAMES list co-op games with room for the console. A co-op game that grows
-past 4 players is left with a message. Known:
+past 4 players is left with a message. A co-op game the console hosts with
+internet play on is announced to the game list (`src/xbox_host_list.c`:
+`POST /v1/announce` over HTTPS, as a desktop host's `browser.c` does, every
+45 seconds and soon after a change, and `/v1/withdraw` at its end), each
+request on a short-lived thread of 128 KB started only with 256 KB more
+free; `network.list_hosted_games = false` keeps it off. Its lobby's status
+line says who can join while it waits for players
+(`game/xbox_host_status.c`, the game's `HALO_CONSOLE_HOST_STATUS`). Known:
 
 - There is no Bink video (the movies are skipped).
 - The loading screen doesn't animate: the desktop's `loading_screen_step_due()`

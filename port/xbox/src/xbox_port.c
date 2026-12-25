@@ -373,22 +373,8 @@ void p2p_discord_sanitize(char *destination, int size, const char *source, int n
 
 
 
-void p2p_set_hosting_public(int public)
-{
-	(void)public;
-}
-
-void p2p_set_game_listing(const char *name, const char *map, const char *gametype, int engine_type, int open,
-	int in_progress, int has_teams)
-{
-	(void)name;
-	(void)map;
-	(void)gametype;
-	(void)engine_type;
-	(void)open;
-	(void)in_progress;
-	(void)has_teams;
-}
+/* (p2p_set_hosting_public and p2p_set_game_listing: game/xbox_host_status.c,
+which lists the console's online co-op game) */
 
 const char *log_address(const unsigned char *bytes, int length, int port, char *text, int size);
 
