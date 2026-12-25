@@ -38,6 +38,14 @@ on:
         description: Keep the debug decomp's asserts in (about 350 KB more image)
         type: boolean
         default: false
+      size-reason:
+        description: Why the build may be bigger than baseline/xbox-size.json, or have less free memory (empty, it may not)
+        type: string
+        default: ""
+      size-report-only:
+        description: Report the size and memory against the baselines without failing (the game's console gates)
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       game-ref:
@@ -52,12 +60,20 @@ on:
         description: The commit of this repository to build (the release's tag; empty, the run's)
         type: string
         default: ""
+      # (the nightly builds the game's main, ahead of the pin the baselines
+      # are measured at, and the release a tag already checked on its push)
+      size-report-only:
+        description: Report the size and memory against the baselines without failing
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
+# (a game commit's own group, so the game's console gates, which build its
+# pull requests here, wait beside each other and beside main's pushes)
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
+  group: build-${{ github.workflow }}-${{ github.ref }}-${{ inputs.game-ref || 'pin' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -169,6 +185,51 @@ jobs:
       - name: Build
         run: ninja xbox
 
+      # the image and each section against baseline/xbox-size.json
+      # (tools/xbox_size.py): bigger fails, unless the reason is given (the
+      # size-reason input, or, for a push, a "Size:" line in the merged pull
+      # request or the commit). The verdict waits for the package and the
+      # boot (the last step), so a bigger build can still be tried. The run's
+      # xbox-size artifact has the comparison and this build's measure, the
+      # file to commit when the baseline moves
+      - name: Size against the baseline
+        env:
+          SIZE_REASON: ${{ inputs.size-reason }}
+          REPORT_ONLY: ${{ (inputs.size-report-only || inputs.asserts) && 'true' || 'false' }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$SIZE_REASON" ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            SIZE_REASON="$(git log -1 --format=%B "$SHA" | sed -n 's/^Size: *//p' | head -1)"
+            if [ -z "$SIZE_REASON" ]; then
+              pulls="$(gh api "repos/$REPO/commits/$SHA/pulls" 2>/dev/null)" ||
+                pulls="$(curl -fsS "https://api.github.com/repos/$REPO/commits/$SHA/pulls" 2>/dev/null)" || pulls="[]"
+              SIZE_REASON="$(printf '%s' "$pulls" | python3 -c 'import json, re, sys
+          try:
+              pulls = json.load(sys.stdin)
+          except ValueError:
+              pulls = []
+          for pull in pulls if isinstance(pulls, list) else []:
+              for line in (pull.get("body") or "").splitlines():
+                  match = re.match(r"\s*Size:\s*(\S.*)", line)
+                  if match:
+                      print(match.group(1).strip())
+                      sys.exit(0)')" || SIZE_REASON=
+            fi
+          fi
+          export SIZE_REASON
+          only=
+          if [ "$REPORT_ONLY" = true ]; then
+            only=--report-only
+          fi
+          mkdir -p size
+          python3 tools/xbox_size.py --xbe build/xbox/default.xbe --map build/xbox/halo.map \
+            --baseline baseline/xbox-size.json $only --report size/xbox-size-report.json --write size/xbox-size.json \
+            --label port="$SHA" --label game="$(git -C chupathingyce rev-parse HEAD)" --summary "$GITHUB_STEP_SUMMARY" ||
+            echo "SIZE_FAILED=the build is bigger than baseline/xbox-size.json" >> "$GITHUB_ENV"
+          echo "SIZE_REASON=$SIZE_REASON" | head -1 | tr -d '\r' > size/reason.txt
+
       # the game's folder, as a player installs it (without maps); nothing
       # from the SDK is in it: only the XBE and the config
       - name: Package
@@ -196,6 +257,22 @@ jobs:
           python3 tools/xemu_boot.py --xbe package/Warthog/default.xbe --config package/Warthog/config.toml \
             --out boot-test
 
+      # the boot's free memory against baseline/xbox-memory.txt, the same way
+      - name: Memory against the baseline
+        if: ${{ vars.XBOX_BOOT_TEST == 'true' }}
+        env:
+          REPORT_ONLY: ${{ (inputs.size-report-only || inputs.asserts) && 'true' || 'false' }}
+        run: |
+          SIZE_REASON="$(sed -n 's/^SIZE_REASON=//p' size/reason.txt)"
+          export SIZE_REASON
+          only=
+          if [ "$REPORT_ONLY" = true ]; then
+            only=--report-only
+          fi
+          python3 tools/xbox_size.py --boot-log boot-test/debug.txt --memory-baseline baseline/xbox-memory.txt \
+            $only --write size/xbox-memory.txt --summary "$GITHUB_STEP_SUMMARY" ||
+            echo "MEMORY_FAILED=less free memory than baseline/xbox-memory.txt" >> "$GITHUB_ENV"
+
       # (what the boot saw: debug.txt, the screen and xemu's log)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ always() && vars.XBOX_BOOT_TEST == 'true' }}
@@ -211,3 +288,21 @@ jobs:
           path: package
           if-no-files-found: error
           retention-days: 7
+
+      # (the size step's comparison and this build's measure: no SDK file,
+      # and none of its libraries' members named)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() }}
+        with:
+          name: xbox-size-${{ github.sha }}${{ inputs.game-ref && format('-{0}', inputs.game-ref) || '' }}${{ inputs.asserts && '-asserts' || '' }}
+          path: size
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Size and memory verdict
+        run: |
+          if [ -n "$SIZE_FAILED$MEMORY_FAILED" ]; then
+            [ -z "$SIZE_FAILED" ] || echo "::error::$SIZE_FAILED: give the pull request a Size: line with the reason, and move the baseline (the xbox-size artifact has the new file)"
+            [ -z "$MEMORY_FAILED" ] || echo "::error::$MEMORY_FAILED: give the pull request a Size: line with the reason, and lower the baseline"
+            exit 1
+          fi

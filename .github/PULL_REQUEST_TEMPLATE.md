@@ -7,3 +7,7 @@
 
 
 - [ ] No SDK files, maps or other game data
+
+<!-- If the build gets bigger or has less free memory, say why on a line
+starting "Size:" (build.yml checks baseline/xbox-size.json and
+baseline/xbox-memory.txt). -->

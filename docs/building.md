@@ -115,6 +115,22 @@ the game from `chupathingyce/`; `GAME=DIR` points them at another checkout. `--f
 libFuzzer run (LLVM's clang), and `--fetch` fetches the real game list over
 your computer's network.
 
+## Size and memory
+
+```sh
+python3 tools/xbox_size.py --xbe build/xbox/default.xbe --map build/xbox/halo.map --baseline baseline/xbox-size.json
+```
+
+This compares the build with `baseline/xbox-size.json`: the image size and
+each section's size in memory. It also lists the objects and functions whose
+size changed, from the link map. CI's build (`build.yml`) runs it after
+`ninja xbox`, and it checks the xemu boot's free memory against
+`baseline/xbox-memory.txt` (`--boot-log`). On a push to main, a bigger
+image or less free memory fails the build, unless the pull request has a
+line like `Size: the lobby's new list, 12 KB`. When the size moves, commit the
+new baseline: the run's `xbox-size` artifact has the file, and `--write FILE`
+makes it locally. The nightly and the game's console gates only report.
+
 ## Package
 
 ```sh

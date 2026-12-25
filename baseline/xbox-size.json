@@ -1,0 +1,60 @@
+{
+ "xbox_size": 1,
+ "port": "a2cd3bea29d831fbcc1baedb9b4253dd636bc305",
+ "game": "e5d757c238e0ead5079ef2cc15abd0c77100527a",
+ "image": {
+  "size_of_image": 5967872,
+  "headers": 2057,
+  "file": 3809280
+ },
+ "sections": {
+  ".text": {
+   "virtual": 2764800,
+   "raw": 2762752
+  },
+  ".rdata": {
+   "virtual": 565248,
+   "raw": 564144
+  },
+  ".data": {
+   "virtual": 2281472,
+   "raw": 129732
+  },
+  ".XBLD": {
+   "virtual": 4096,
+   "raw": 96
+  },
+  "XPP": {
+   "virtual": 32768,
+   "raw": 32768
+  },
+  ".tls": {
+   "virtual": 4096,
+   "raw": 4
+  },
+  "D3D": {
+   "virtual": 73728,
+   "raw": 58164
+  },
+  "DOLBY": {
+   "virtual": 32768,
+   "raw": 29036
+  },
+  "DSOUND": {
+   "virtual": 122880,
+   "raw": 121628
+  },
+  "XNET": {
+   "virtual": 61952,
+   "raw": 61952
+  },
+  "$$XTIMAGE": {
+   "virtual": 10240,
+   "raw": 10240
+  },
+  "$$XSIMAGE": {
+   "virtual": 4096,
+   "raw": 4096
+  }
+ }
+}
