@@ -85,6 +85,24 @@ def fail(message, status=1):
     sys.exit(status)
 
 
+def muted(text):
+    """config.toml's text with [audio]'s volume at 0"""
+    lines = text.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        if re.match(r"\s*\[audio\]\s*$", line):
+            following = lines[index + 1:]
+            for offset, entry in enumerate(following):
+                if re.match(r"\s*\[", entry):
+                    break
+                if re.match(r"\s*#?\s*volume\s*=", entry):
+                    lines[index + 1 + offset] = "volume = 0\n"
+                    return "".join(lines)
+            lines.insert(index + 1, "volume = 0\n")
+            return "".join(lines)
+    tail = "" if not text or text.endswith("\n") else "\n"
+    return text + tail + "\n[audio]\nvolume = 0\n"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--xbe", required=True)
@@ -119,8 +137,10 @@ def main():
 
     # the disc: the XBE and its settings only. Never maps or game files
     tree = {"default.xbe": open(a.xbe, "rb").read()}
-    if a.config:
-        tree["config.toml"] = open(a.config, "rb").read()
+    # (muted: the game's audio.volume at 0 and xemu's own output to SDL's
+    # dummy driver, as every test copy of the game runs)
+    settings = open(a.config, encoding="utf-8").read() if a.config else ""
+    tree["config.toml"] = muted(settings).encode()
     iso = os.path.join(work, "game.iso")
     mkxiso.write_image(iso, tree)
 
@@ -141,7 +161,7 @@ def main():
             break
     if not display:
         fail("no free X display", 2)
-    env = dict(os.environ, DISPLAY=display)
+    env = dict(os.environ, DISPLAY=display, SDL_AUDIODRIVER="dummy")
     xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", "1280x960x24", "-nolisten", "tcp"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(2)
