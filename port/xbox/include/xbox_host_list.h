@@ -1,8 +1,8 @@
 /*
 XBOX_HOST_LIST.H
 
-The console's own co-op game on the game list (src/xbox_host_list.c): while
-it hosts online co-op for the internet, the game is announced to
+The console's own game on the game list (src/xbox_host_list.c): while it
+hosts a multiplayer or co-op game for the internet, the game is announced to
 stats.chupathingy.org over HTTPS (POST /v1/announce, as a desktop host's
 browser.c announces its game), so the PCs' Online Games and the consoles'
 ONLINE GAMES list it, and withdrawn when it ends. game/xbox_host_status.c
@@ -24,6 +24,7 @@ struct xbox_hosted_game
 	int players;
 	int maximum_players;
 	int open;
+	int teams;
 	unsigned int version;
 };
 
@@ -45,5 +46,9 @@ listed before is then withdrawn) */
 void xbox_host_list_update(const struct xbox_hosted_game *game);
 /* XBOX_HOST_LIST_* */
 int xbox_host_list_state(void);
+
+/* whether the console has a way out to the internet: 1 (XNet has a
+gateway), 0 (none: a network of consoles alone), -1 (not known yet) */
+int xbox_host_list_route(void);
 
 #endif

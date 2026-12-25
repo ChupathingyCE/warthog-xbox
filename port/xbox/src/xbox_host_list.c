@@ -1,12 +1,13 @@
 /*
 XBOX_HOST_LIST.C
 
-The console's own co-op game on the game list (xbox_host_list.h). A desktop
+The console's own game on the game list (xbox_host_list.h). A desktop
 host's browser.c announces its internet game to the site; the console has
-no browser.c, so this announces the online co-op game it hosts the same
-way: POST /v1/announce (form encoded: the invite's digits, the game's name,
-map, game type, players and most players, open, the network version, the
-platform key, architecture and build) over HTTPS to stats.chupathingy.org
+no browser.c, so this announces the multiplayer or co-op game it hosts for
+the internet the same way: POST /v1/announce (form encoded: the invite's
+digits, the game's name, map, game type, players and most players, open,
+teams, the network version, the platform key, architecture and build) over
+HTTPS to stats.chupathingy.org
 (xbox_https.c, the site's key pinned; never plain HTTP, since the form
 holds the invite), again every ANNOUNCE_INTERVAL and soon after the game
 changes, as the site forgets a game not announced for 75 seconds; and POST
@@ -189,7 +190,7 @@ static void announcement(const struct xbox_hosted_game *game)
 	form_add_number(request.form, FORM_SIZE, "maximum_players", game->maximum_players);
 	form_add(request.form, FORM_SIZE, "open", game->open ? "1" : "0");
 	form_add_number(request.form, FORM_SIZE, "score_limit", 0);
-	form_add(request.form, FORM_SIZE, "teams", "0");
+	form_add(request.form, FORM_SIZE, "teams", game->teams ? "1" : "0");
 	form_add_number(request.form, FORM_SIZE, "version", (long)game->version);
 	/* (what the host says of itself: docs/delta/list.md's host fields) */
 	memset(&key, 0, sizeof(key));
@@ -267,7 +268,7 @@ static int same_game(const struct xbox_hosted_game *first, const struct xbox_hos
 	return !strcmp(first->invite, second->invite) && !strcmp(first->name, second->name) &&
 		!strcmp(first->map, second->map) && !strcmp(first->gametype, second->gametype) &&
 		first->players == second->players && first->maximum_players == second->maximum_players &&
-		first->open == second->open && first->version == second->version;
+		first->open == second->open && first->teams == second->teams && first->version == second->version;
 }
 
 static void withdraw(void)
@@ -337,4 +338,17 @@ void xbox_host_list_update(const struct xbox_hosted_game *game)
 int xbox_host_list_state(void)
 {
 	return host.state;
+}
+
+int xbox_host_list_route(void)
+{
+	XNADDR address;
+	DWORD status;
+
+	if (!transport_initialized)
+		return -1;
+	status = XNetGetTitleXnAddr(&address);
+	if (status == XNET_GET_XNADDR_PENDING || !(status & (XNET_GET_XNADDR_STATIC | XNET_GET_XNADDR_DHCP | XNET_GET_XNADDR_PPPOE)))
+		return -1;
+	return (status & XNET_GET_XNADDR_GATEWAY) != 0;
 }
