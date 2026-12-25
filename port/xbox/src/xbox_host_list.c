@@ -339,3 +339,16 @@ int xbox_host_list_state(void)
 {
 	return host.state;
 }
+
+int xbox_host_list_route(void)
+{
+	XNADDR address;
+	DWORD status;
+
+	if (!transport_initialized)
+		return -1;
+	status = XNetGetTitleXnAddr(&address);
+	if (status == XNET_GET_XNADDR_PENDING || !(status & (XNET_GET_XNADDR_STATIC | XNET_GET_XNADDR_DHCP | XNET_GET_XNADDR_PPPOE)))
+		return -1;
+	return (status & XNET_GET_XNADDR_GATEWAY) != 0;
+}

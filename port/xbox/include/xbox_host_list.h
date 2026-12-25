@@ -47,4 +47,8 @@ void xbox_host_list_update(const struct xbox_hosted_game *game);
 /* XBOX_HOST_LIST_* */
 int xbox_host_list_state(void);
 
+/* whether the console has a way out to the internet: 1 (XNet has a
+gateway), 0 (none: a network of consoles alone), -1 (not known yet) */
+int xbox_host_list_route(void);
+
 #endif

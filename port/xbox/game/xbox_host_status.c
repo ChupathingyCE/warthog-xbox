@@ -37,6 +37,7 @@ unsigned long xbox_memory_free(void);
 int delta_legacy_announce(void);
 unsigned int title_advertised_version(unsigned int version);
 void xbox_game_list_host_frame(void);
+void xbox_game_list_stop(void);
 
 /* the listing, as the game's server last told it (the main thread's) */
 static struct
@@ -173,6 +174,10 @@ void xbox_game_list_host_frame(
 	boolean listed = config_boolean("network.list_hosted_games") && hosted_game(&hosted);
 
 	log_hosting();
+	/* (a game list still being fetched gives its thread's stack back
+	sooner: the hosted game's announcements need the room) */
+	if (hosting_network_game())
+		xbox_game_list_stop();
 	xbox_host_list_update(listed ? &hosted : NULL);
 }
 
@@ -192,10 +197,12 @@ wchar_t const *console_host_status_text(
 		return NULL;
 	if (!config_boolean("network.online"))
 		return L"Online is off";
+	/* (no way out: a network of consoles alone, where the tunnel gets no
+	invite and its look never settles; or the look over with no answer) */
+	if (!xbox_host_list_route() || (p2p_hosting_reach(&reach) && reach.settled && !reach.stun_answers))
+		return L"No internet";
 	if (!p2p_invite_link(link, sizeof(link)) || !p2p_hosting_reach(&reach) || !reach.settled)
 		return L"Checking...";
-	if (!reach.stun_answers)
-		return L"No internet";
 	if (!config_boolean("network.list_hosted_games"))
 		return L"Not listed";
 	switch (xbox_host_list_state())

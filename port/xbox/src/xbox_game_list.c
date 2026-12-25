@@ -66,6 +66,9 @@ thread has taken it: xbox_game_list_request, xbox_game_list_update) */
 static struct game_list *fetched_list;
 #define fetched (*fetched_list)
 static int list_error;
+/* the main thread's (xbox_game_list_stop): the fetch gives up at its next
+step, its retries and what comes after the list left out */
+static volatile LONG list_stopping;
 static int list_status;
 /* the list came over HTTPS; HTTPS was refused in this fetch (a key or a
 name): the fetch ends, and the next one asks over HTTPS again */
@@ -254,7 +257,7 @@ static unsigned long __stdcall game_list_thread_body(void *parameter)
 	int result = GAME_LIST_ERROR_CONNECT;
 
 	(void)parameter;
-	while (!transport_initialized && waited < NETWORK_WAIT)
+	while (!transport_initialized && waited < NETWORK_WAIT && !list_stopping)
 	{
 		Sleep(500);
 		waited += 500;
@@ -269,18 +272,18 @@ static unsigned long __stdcall game_list_thread_body(void *parameter)
 	xbox_https_start();
 	DbgPrint("halo: game list: getting %s%s\n",
 		console_https_available() ? "https://" CONSOLE_HTTPS_SITE : "http://" GAME_LIST_HOST, GAME_LIST_PATH);
-	for (attempt = 1; attempt <= ATTEMPTS; attempt++)
+	for (attempt = 1; attempt <= ATTEMPTS && !list_stopping; attempt++)
 	{
 		result = fetch_once(buffer, attempt);
 		if (result == GAME_LIST_OK || result == GAME_LIST_ERROR_FORMAT || result == GAME_LIST_ERROR_UNCHECKED)
 			break;
 		DbgPrint("halo: game list: try %d of %d: %s%s\n", attempt, ATTEMPTS, game_list_error_string(result),
 			result == GAME_LIST_ERROR_HTTP ? " (an HTTP error status)" : "");
-		if (attempt < ATTEMPTS)
-			Sleep(RETRY_WAIT);
+		for (waited = 0; attempt < ATTEMPTS && waited < RETRY_WAIT && !list_stopping; waited += 500)
+			Sleep(500);
 	}
 	list_error = result;
-	if (result == GAME_LIST_OK)
+	if (result == GAME_LIST_OK && !list_stopping)
 	{
 		fetch_custom_edition_games();
 		DbgPrint("halo: game list: %d games (format %d) over %s%s\n", fetched.count, fetched.format,
@@ -295,8 +298,9 @@ static unsigned long __stdcall game_list_thread_body(void *parameter)
 	shown_secure_next = list_secure;
 	set_state(result == GAME_LIST_OK ? _list_done : _list_failed);
 	/* (the signed legacy table, when it is due: after the list, so that the
-	list is never held up by it) */
-	xbox_https_table_refresh();
+	list is never held up by it; the next fetch's, if this one was stopped) */
+	if (!list_stopping)
+		xbox_https_table_refresh();
 	return 0;
 }
 
@@ -331,6 +335,7 @@ void xbox_game_list_request(void)
 	}
 	memset(fetched_list, 0, sizeof(*fetched_list));
 	list_taken = 0;
+	__atomic_store_n(&list_stopping, 0, __ATOMIC_SEQ_CST);
 	shown_state = XBOX_GAME_LIST_FETCHING;
 	set_state(_list_fetching);
 	/* (the signed table's cache, and the network rules told of it: once) */
@@ -355,6 +360,18 @@ void xbox_game_list_request(void)
 		return;
 	}
 	CloseHandle(thread);
+}
+
+/* (game/xbox_host_status.c's, each frame the console hosts a network game)
+a fetch still running stops at its next step: on a 64 MB console its
+thread's stack is room the hosted game needs. With no internet the fetch
+waits out each try's lookups for most of a minute after boot */
+void xbox_game_list_stop(void)
+{
+	if (list_state != _list_fetching || list_stopping)
+		return;
+	__atomic_store_n(&list_stopping, 1, __ATOMIC_SEQ_CST);
+	error(ERROR_LOG, "game list: the fetch stops (a game is hosted)");
 }
 
 void xbox_game_list_update(void)
