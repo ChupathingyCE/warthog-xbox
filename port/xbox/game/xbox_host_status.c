@@ -32,6 +32,7 @@ and a co-op game 4; one for System Link alone takes the console's 16.
 #include "../include/xbox_host_list.h"
 
 int snprintf(char *buffer, size_t size, const char *format, ...);
+void platform_log(const char *format, ...);
 int delta_legacy_announce(void);
 unsigned int title_advertised_version(unsigned int version);
 void xbox_game_list_host_frame(void);
@@ -124,6 +125,27 @@ static boolean hosted_game(
 	return TRUE;
 }
 
+/* debug.txt's line for a game hosted over the network, once a game and
+when its most players change: how many it takes, and for whom */
+static void log_hosting(
+	void)
+{
+	static int logged_maximum;
+	struct network_game *game = hosting_network_game() ? network_game_get_game() : NULL;
+	int maximum = game ? game->maximum_players : 0;
+
+	if (maximum == logged_maximum)
+		return;
+	logged_maximum = maximum;
+	if (maximum)
+	{
+		platform_log("hosting: a game of %d players at most, %s", maximum,
+			console_host_online() ? "for the internet too (listed online)" :
+			config_boolean("network.online") ? "for System Link (network.list_hosted_games is off)" :
+			"for System Link (internet play is off)");
+	}
+}
+
 /* (xbox_game_list.c's xbox_game_list_update, each main loop) */
 void xbox_game_list_host_frame(
 	void)
@@ -131,6 +153,7 @@ void xbox_game_list_host_frame(
 	struct xbox_hosted_game hosted;
 	boolean listed = config_boolean("network.list_hosted_games") && hosted_game(&hosted);
 
+	log_hosting();
 	xbox_host_list_update(listed ? &hosted : NULL);
 }
 

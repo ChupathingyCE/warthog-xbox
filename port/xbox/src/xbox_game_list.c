@@ -38,7 +38,7 @@ int snprintf(char *buffer, size_t size, const char *format, ...);
 /* the game's (cseries/errors.c, bungie_net/network/transport_endpoint_set_winsock.c) */
 void error(short priority, const char *format, ...);
 extern unsigned char transport_initialized;
-/* game/xbox_host_status.c's: the console's own co-op game on the list */
+/* game/xbox_host_status.c's: the console's own game on the list */
 void xbox_game_list_host_frame(void);
 
 #define ERROR_LOG 3 /* _error_log: debug.txt only */
@@ -362,7 +362,7 @@ void xbox_game_list_update(void)
 	LONG state = list_state;
 	int index;
 
-	/* (and the console's own co-op game on the list: game/xbox_host_status.c) */
+	/* (and the console's own game on the list: game/xbox_host_status.c) */
 	xbox_game_list_host_frame();
 	if (list_taken || (state != _list_done && state != _list_failed))
 		return;
