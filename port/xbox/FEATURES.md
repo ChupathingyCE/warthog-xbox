@@ -15,7 +15,7 @@ one; a feature that would is to ask for it through the memory class
 | Feature | PC | Xbox | Why, or the plan |
 | --- | --- | --- | --- |
 | Online Games (the game list) and joining | Yes | Yes | The console's own screen (`game/xbox_browser_screen.c`), over HTTPS (plain HTTP if the site cannot be reached over HTTPS; no list if its key or name is refused) |
-| Hosting a listed internet game | Yes | Not yet | The console hosts System Link; its games are not listed and PCs do not join it over the internet yet |
+| Hosting a listed internet game | Yes | Yes, 8 players | A multiplayer game hosted from System Link (or a co-op game, below) with internet play on is announced to the game list (`game/xbox_host_status.c`, `src/xbox_host_list.c`) and joined through the tunnel; its lobby says who can join while it waits. 8 players at most, the host and 7 (`HALO_CONSOLE_ONLINE_HOST_PLAYERS`); `network.list_hosted_games = false` keeps the console's games off the list and at System Link's 16. No game name, password or private game, and no UPnP |
 | Invite links | Yes | Yes, from `console.join` | No clipboard on a console |
 | Cross-play with PCs and OpenCE | Yes | Yes | Up to 32 players in test builds (16 in a build without `--console-players 32`), network versions as `README.md` says |
 | Delta Peer (platform, player ID) | Yes | Yes, as a client | `console.delta`; the player ID from a linked profile or `D:\game_list_player.key` |

@@ -325,9 +325,11 @@ XBOX_PORT_GAME_SOURCES = [
 # memory
 # memory, its large tables taken from the heap only while a co-op game needs
 # them (about 220 KB)
-# memory; and the host's lobby line saying who can join (game/xbox_host_status.c)
+# memory; the host's lobby line saying who can join, and 8 players at most in
+# a game hosted for the internet (game/xbox_host_status.c)
 COOP_DEFINES = ["-DHALO_CONSOLE_NETWORK_COOP", "-DHALO_CONSOLE_COOP_PLAYERS=4", "-DHALO_CONSOLE_COOP_HEAP",
-                "-DHALO_CONSOLE_NO_COOP_ENEMIES", "-DHALO_CONSOLE_HOST_STATUS"]
+                "-DHALO_CONSOLE_NO_COOP_ENEMIES", "-DHALO_CONSOLE_HOST_STATUS",
+                "-DHALO_CONSOLE_ONLINE_HOST_PLAYERS=8"]
 # the menus' map list filled by the port, with the map packs' maps
 # (port/linux/game/ui_map_list.c, map_packs.c), on the console too
 MAP_LIST_DEFINES = ["-DHALO_MAP_LIST", "-DHALO_CUSTOM_EDITION", "-DHALO_CONSOLE_MAP_BROWSER",

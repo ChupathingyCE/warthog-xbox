@@ -1,20 +1,22 @@
 /*
 XBOX_HOST_STATUS.C
 
-Hosting online co-op on the console: what the game's server says of its
-game (p2p_set_game_listing, each frame; the desktop builds' p2p_lobby.c,
-which the console does without, takes it there), the co-op game handed to
-the game list (src/xbox_host_list.c) while it is hosted for the internet,
-and the line the host's lobby shows while it waits for its first player
+Hosting online on the console: what the game's server says of its game
+(p2p_set_game_listing, each frame; the desktop builds' p2p_lobby.c, which
+the console does without, takes it there), the game handed to the game
+list (src/xbox_host_list.c) while it is hosted for the internet, and the
+line the host's lobby shows while it waits for its first player
 (console_host_status_text, HALO_CONSOLE_HOST_STATUS: the game's
 ui_widget_game_data_input_functions.c): who can join it.
 
-A co-op game hosted from ONLINE CO-OP with internet play on
-(console.bypass_security, which network.online follows) is listed for
-everyone unless network.list_hosted_games is false in D:\config.toml: the
-console can't show or hand out an invite, so a co-op game that isn't
-listed is for System Link alone. Multiplayer games the console hosts are
-not listed here (online multiplayer hosting is not done yet).
+A game hosted from the menus (System Link's new game, a multiplayer game;
+ONLINE CO-OP, a co-op game) with internet play on (console.bypass_security,
+which network.online follows) is listed for everyone unless
+network.list_hosted_games is false in D:\config.toml: the console can't
+show or hand out an invite, so a game that isn't listed is for System Link
+alone. A game hosted for the internet takes 8 players at most, the host
+and 7 (console_host_online, the game's HALO_CONSOLE_ONLINE_HOST_PLAYERS),
+and a co-op game 4; one for System Link alone takes the console's 16.
 */
 
 #include "cseries/cseries.h"
@@ -30,7 +32,6 @@ not listed here (online multiplayer hosting is not done yet).
 #include "../include/xbox_host_list.h"
 
 int snprintf(char *buffer, size_t size, const char *format, ...);
-boolean network_game_server_port_hosting_cooperative(void);
 int delta_legacy_announce(void);
 unsigned int title_advertised_version(unsigned int version);
 void xbox_game_list_host_frame(void);
@@ -44,12 +45,14 @@ static struct
 	char gametype[32];
 	int engine;
 	int open;
+	int teams;
 } listing;
 
 void p2p_set_hosting_public(int public)
 {
-	/* (a co-op game's network.coop_public is not one of the console's
-	settings: the console lists by network.list_hosted_games, above) */
+	/* (network.host_public and a co-op game's network.coop_public are not
+	the console's settings: the console lists by network.list_hosted_games,
+	above) */
 	(void)public;
 }
 
@@ -57,18 +60,35 @@ void p2p_set_game_listing(const char *name, const char *map, const char *gametyp
 	int in_progress, int has_teams)
 {
 	(void)in_progress;
-	(void)has_teams;
 	snprintf(listing.name, sizeof(listing.name), "%s", name ? name : "");
 	snprintf(listing.map, sizeof(listing.map), "%s", map ? map : "");
 	snprintf(listing.gametype, sizeof(listing.gametype), "%s", gametype ? gametype : "");
 	listing.engine = engine_type;
 	listing.open = open;
+	listing.teams = has_teams != 0;
 	listing.told = 1;
 }
 
-/* a co-op game this console hosts for the internet, as the list takes it;
+/* whether the games this console hosts are for the internet too: internet
+play on, and its games listed. The game's server asks as it sets a game up
+(HALO_CONSOLE_ONLINE_HOST_PLAYERS: such a game takes 8 players at most) */
+boolean console_host_online(
+	void)
+{
+	return config_boolean("network.online") && config_boolean("network.list_hosted_games");
+}
+
+/* a game this console hosts over the network, multiplayer or co-op (not
+split screen's own) */
+static boolean hosting_network_game(
+	void)
+{
+	return global_network_game_server_get() && !network_game_is_splitscreen_local();
+}
+
+/* the game this console hosts for the internet, as the list takes it;
 FALSE: none */
-static boolean hosted_cooperative_game(
+static boolean hosted_game(
 	struct xbox_hosted_game *hosted)
 {
 	struct network_game *game;
@@ -81,11 +101,9 @@ static boolean hosted_cooperative_game(
 		listing.told = 0;
 		return FALSE;
 	}
-	if (network_game_is_splitscreen_local() || !network_game_server_port_hosting_cooperative() || !listing.told ||
-		!listing.map[0])
-	{
+	if (!hosting_network_game() || !listing.told || !listing.map[0])
 		return FALSE;
-	}
+	/* (hosted for the LAN alone, p2p_set_hosting_allowed, has no invite) */
 	if (!config_boolean("network.online") || !p2p_invite_link(link, sizeof(link)))
 		return FALSE;
 	digits = p2p_invite_link_digits(link);
@@ -101,6 +119,7 @@ static boolean hosted_cooperative_game(
 	hosted->players = game->player_count;
 	hosted->maximum_players = game->maximum_players;
 	hosted->open = listing.open;
+	hosted->teams = listing.teams;
 	hosted->version = title_advertised_version((unsigned int)delta_legacy_announce());
 	return TRUE;
 }
@@ -110,13 +129,13 @@ void xbox_game_list_host_frame(
 	void)
 {
 	struct xbox_hosted_game hosted;
-	boolean listed = config_boolean("network.list_hosted_games") && hosted_cooperative_game(&hosted);
+	boolean listed = config_boolean("network.list_hosted_games") && hosted_game(&hosted);
 
 	xbox_host_list_update(listed ? &hosted : NULL);
 }
 
 /* the host's lobby line while it waits for players: who can join it. NULL
-for none (not a co-op game this console hosts over the network). The
+for none (not a game this console hosts over the network). The
 Xbox's status box shows about 13 letters: "Online is off" (internet play
 off: System Link only), "No internet", "Not listed" (network.list_hosted_games
 off), "Can't list it", "Low memory", "Strict NAT" (listed, but players
@@ -127,11 +146,8 @@ wchar_t const *console_host_status_text(
 	struct p2p_reach reach;
 	char link[128];
 
-	if (!global_network_game_server_get() || network_game_is_splitscreen_local() ||
-		!network_game_server_port_hosting_cooperative())
-	{
+	if (!hosting_network_game())
 		return NULL;
-	}
 	if (!config_boolean("network.online"))
 		return L"Online is off";
 	if (!p2p_invite_link(link, sizeof(link)) || !p2p_hosting_reach(&reach) || !reach.settled)

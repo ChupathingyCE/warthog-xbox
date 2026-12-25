@@ -77,7 +77,8 @@ for you, `config.toml` included (see "Building it yourself").
   servers too. It joins OpenCE's current servers (network version 44) and
   older ones.
 - **System Link** with PCs and consoles on your network.
-- **Up to 32 players** when you join a game, and up to 16 when you host.
+- **Up to 32 players** when you join a game, and up to 16 when you host
+  (8 when the game is listed online, 4 in co-op).
 - **Link your Delta profile:** on Online Games, press **Start**, then **A**
   for a code. Enter the code at stats.chupathingy.org/connect, signed in on
   your phone or computer, then press **A** on the console. The games you
@@ -108,7 +109,14 @@ for you, `config.toml` included (see "Building it yourself").
 
 - **No movies.** The intro and other Bink videos are skipped.
 - **The loading screen doesn't animate.**
-- **No hosting of multiplayer games for PC players over the internet.**
+- **Hosting online is new.** With `console.bypass_security = true`, a
+  multiplayer game you host from System Link is also listed online, so
+  players can join it from Online Games. A listed game takes 8 players at
+  most (the host and 7). `network.list_hosted_games = false` keeps your
+  games off the list and at 16 players, for System Link alone. While you
+  wait for players, the lobby says whether the game is listed, or why it's
+  System Link only. The console has no UPnP, so players behind strict
+  routers may not reach it. It still needs testing on a console.
 - **Network co-op is new and capped at 4 players.** Host it from
   Multiplayer > ONLINE CO-OP, or join a co-op game from System Link or
   ONLINE GAMES. The console hosts 4 players at most, and leaves a co-op game
