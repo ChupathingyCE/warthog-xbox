@@ -131,6 +131,22 @@ line like `Size: the lobby's new list, 12 KB`. When the size moves, commit the
 new baseline: the run's `xbox-size` artifact has the file, and `--write FILE`
 makes it locally. The nightly and the game's console gates only report.
 
+## The same code at two game commits
+
+```sh
+python3 tools/xbox_objcmp.py --base origin/main --head my-branch -- --oxdk ~/OXDK --xbox-d3d8 ~/OXDK/d3d8ntpr.lib \
+    --console-no-debug-asserts --console-players 32
+```
+
+This builds the game at both commits with this port, then compares every
+object's `.text` and `.rdata`. Paths and debug information are left out, and a
+moved file is paired with the one that defines the same functions. It lists
+each function whose size changed and each new call target, and it exits 0
+only when every object is the same. A change that only moves files, or puts
+an interface over an Xbox call that inlines back to it, proves it is the
+same this way. `--compare BASE HEAD` compares two `build/xbox/obj` folders
+built already. Both builds get the base commit's time for `__DATE__`.
+
 ## Package
 
 ```sh
