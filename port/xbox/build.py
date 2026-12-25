@@ -310,10 +310,9 @@ XBOX_PORT_GAME_SOURCES = [
     "host_rules.c",
     # this copy's title (title_current, which the game lists and the host's
     # answer to a search ask, so another title's games stay out of Halo's
-    # lists): the game's since #2999. It asks Project Ark's mode, which is
-    # not in this build (ark_mode.c without HALO_ARK: never on), so the
-    # Xbox is Halo 1
-    "titles.c", "ark_mode.c",
+    # lists): the game's since #2999. The Xbox is Halo 1 (the game's
+    # #3866 retired Project Ark's mode, ark_mode.c, that it asked before)
+    "titles.c",
     # (and the mode titles.c asks in a newer game: never on here either)
     "halo2_mode.c",
     # whether a determinism check runs (player_control.c and the server ask
