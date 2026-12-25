@@ -6,9 +6,9 @@
 # reason (a "Size:" line); lower this file in the same change when it does.
 #
 # xemu, 64 MB, OXOS BIOS, no maps (tools/xemu_boot.py), the test build (no
-# debug asserts, 32 players). Measured at a2cd3bea (game e5d757c2).
-main_loop_free_kb 1612
+# debug asserts, 32 players). Measured at 514953b3 (game eb4a461b).
+main_loop_free_kb 1588
 texture_cache_kb 19456
-largest_free_block_kb 1600
-network_free_kb 1188
-after_heap_free_kb 1124
+largest_free_block_kb 1584
+network_free_kb 1176
+after_heap_free_kb 1112
