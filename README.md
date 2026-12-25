@@ -108,11 +108,15 @@ for you, `config.toml` included (see "Building it yourself").
 
 - **No movies.** The intro and other Bink videos are skipped.
 - **The loading screen doesn't animate.**
-- **No hosting for PC players over the internet.**
+- **No hosting of multiplayer games for PC players over the internet.**
 - **Network co-op is new and capped at 4 players.** Host it from
   Multiplayer > ONLINE CO-OP, or join a co-op game from System Link or
   ONLINE GAMES. The console hosts 4 players at most, and leaves a co-op game
-  that grows past 4. It still needs testing on a stock 64 MB console.
+  that grows past 4. With `console.bypass_security = true` a co-op game you
+  host is also listed online, so players can join it from Online Games;
+  `network.list_hosted_games = false` keeps it off the list. While you wait
+  for players, the lobby says whether it's listed, or why it's System Link
+  only. It still needs testing on a stock 64 MB console.
 - **Widescreen is opt-in.** The game is 4:3 by default, as the retail game
   was: that is the sharpest picture. For widescreen, set
   `display.widescreen = "dashboard"` in `config.toml` and Widescreen in the

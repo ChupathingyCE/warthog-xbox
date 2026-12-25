@@ -325,8 +325,9 @@ XBOX_PORT_GAME_SOURCES = [
 # memory
 # memory, its large tables taken from the heap only while a co-op game needs
 # them (about 220 KB)
+# memory; and the host's lobby line saying who can join (game/xbox_host_status.c)
 COOP_DEFINES = ["-DHALO_CONSOLE_NETWORK_COOP", "-DHALO_CONSOLE_COOP_PLAYERS=4", "-DHALO_CONSOLE_COOP_HEAP",
-                "-DHALO_CONSOLE_NO_COOP_ENEMIES"]
+                "-DHALO_CONSOLE_NO_COOP_ENEMIES", "-DHALO_CONSOLE_HOST_STATUS"]
 # the menus' map list filled by the port, with the map packs' maps
 # (port/linux/game/ui_map_list.c, map_packs.c), on the console too
 MAP_LIST_DEFINES = ["-DHALO_MAP_LIST", "-DHALO_CUSTOM_EDITION", "-DHALO_CONSOLE_MAP_BROWSER",
@@ -642,8 +643,8 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         # probe itself, include/halo_xbox_features.h)
         if source.name == "xbox_audio_capture.c" and "-DHALO_CONSOLE_DEBUG_TOOLS" not in defines:
             continue
-        # (the reports name the build: "Warthog 0.8.1d")
-        version_flags = [f'-DHALO_VERSION=\\"{version()}\\"'] if source.name == "xbox_reports.c" else []
+        # (the reports name the build: "Warthog 0.8.1d"; the listing too)
+        version_flags = [f'-DHALO_VERSION=\\"{version()}\\"'] if source.name in ("xbox_reports.c", "xbox_host_list.c") else []
         add_object(source, " ".join([support_cflags, *PORT_DATA_FLAGS, *version_flags,
                                      *(COLD_FLAGS if source.name in COLD_SOURCES else [])]))
     add_object(stamp_source, support_cflags)
