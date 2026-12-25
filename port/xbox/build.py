@@ -209,7 +209,10 @@ LINK_FLAGS = [
 LIBRARIES = [
     "libcmt.lib", "oldnames.lib", "xboxkrnl.lib", "dsound.lib", "xnet.lib", "xapilib.lib", "xkbd.lib",
 ]
-# the game's directories the build takes from (under the game's root)
+# the game's directories the build takes from (under the game's root). The
+# game's own units are named below by file name and found through its module
+# manifest (tools/modules.txt: ConsolePort.manifest().find), wherever they
+# are; a path is the third-party code's, which the manifest does not list
 XDK_INCLUDE = Path("port/include/xdk")
 LINUX_SRC = Path("port/linux/src")
 PORT_LINUX_INCLUDE = Path("port/linux/include")
@@ -218,7 +221,7 @@ PORT_LINUX_GAME = Path("port/linux/game")
 KCP_DIR = Path("port/third_party/kcp")
 MONOCYPHER_DIR = Path("port/third_party/monocypher")
 P2P_SOURCES = [
-    LINUX_SRC / "p2p.c", LINUX_SRC / "p2p_probe.c", LINUX_SRC / "p2p_signal.c", LINUX_SRC / "p2p_crypto.c", KCP_DIR / "ikcp.c",
+    "p2p.c", "p2p_probe.c", "p2p_signal.c", "p2p_crypto.c", KCP_DIR / "ikcp.c",
     MONOCYPHER_DIR / "monocypher.c", MONOCYPHER_DIR / "monocypher-ed25519.c",
 ]
 # Delta Peer's (docs/delta.md), as the desktop builds compile them: the wire
@@ -227,14 +230,14 @@ P2P_SOURCES = [
 # table (delta.c, without its thread: the game list's thread fetches it)
 # the map lists' names fitted to their boxes (ui_widget.c under HALO_MAP_LIST,
 # chupathingyce's menu_text_fit.c since the lists were widened)
-MENU_TEXT_SOURCES = [LINUX_SRC / "menu_text_fit.c"]
+MENU_TEXT_SOURCES = ["menu_text_fit.c"]
 
-DELTA_SOURCES = [LINUX_SRC / "delta_wire.c", LINUX_SRC / "delta_peer.c", LINUX_SRC / "delta_chat.c", LINUX_SRC / "delta_chat_words.c",
-                 LINUX_SRC / "delta_chat_bridge.c",
-                 LINUX_SRC / "delta_peer_game.c", LINUX_SRC / "delta_compat.c",
+DELTA_SOURCES = ["delta_wire.c", "delta_peer.c", "delta_chat.c", "delta_chat_words.c",
+                 "delta_chat_bridge.c",
+                 "delta_peer_game.c", "delta_compat.c",
                  # the signed legacy table, fetched over HTTPS
                  # (HALO_CONSOLE_HTTPS: port/xbox/src/xbox_https.c asks)
-                 LINUX_SRC / "delta.c"]
+                 "delta.c"]
 # Link Profile with the console's own key (the game's port/console/link:
 # console_link.c over port/xbox/src/xbox_console_link.c's hooks, the panel
 # over Online Games, game/xbox_browser_screen.c), and the QR code it shows
@@ -243,12 +246,11 @@ CONSOLE_LINK_DIR = Path("port/console/link")
 # report's JSON, port/linux/src/game_report.c), over port/xbox/src/
 # xbox_reports.c's hooks; and the claims of the console's own lines, over
 # port/xbox/src/xbox_claims.c's
-CONSOLE_REPORTS_SOURCES = [Path("port/console/reports/console_reports.c"), LINUX_SRC / "game_report.c",
-                           Path("port/console/reports/console_claims.c")]
+CONSOLE_REPORTS_SOURCES = ["console_reports.c", "game_report.c", "console_claims.c"]
 QRCODEGEN_DIR = Path("port/third_party/qrcodegen")
 # the settings, D:\config.toml: the desktop builds' port_config.c and its
 # TOML parser (tools/linux_build.py's TOML_DIR)
-CONFIG_SOURCE = LINUX_SRC / "port_config.c"
+CONFIG_SOURCE = "port_config.c"
 TOMLC17_DIR = Path("port/third_party/tomlc17")
 # the port's zlib (tools/linux_build.py's ZLIB_*): what the game's map
 # decompression inflates with (cache_files_decompress_windows.c), its names
@@ -256,8 +258,8 @@ TOMLC17_DIR = Path("port/third_party/tomlc17")
 ZLIB_DIR = Path("port/third_party/zlib")
 ZLIB_SOURCES = ("adler32.c", "crc32.c", "inffast.c", "inflate.c", "inftrees.c", "uncompr.c", "zutil.c")
 ZLIB_DEFINES = ("-DZ_PREFIX", "-Dz_errmsg=z_port_errmsg")
-# the game's C++ sources (game_sources has its C only)
-XBOX_GAME_CXX_SOURCES = [Path("source/main/d3d_intimacy.cpp")]
+# (the game's C++ sources, game_sources having its C only: the manifest's
+# game-cxx set, source/main/d3d_intimacy.cpp)
 # port/linux/game's sources the console builds too
 XBOX_PORT_GAME_SOURCES = [
     "audio_probe.c", "chat.c", "follow_camera.c", "map_families.c", "network_damage.c", "network_distributed.c", "network_game_layout.c",
@@ -312,8 +314,7 @@ XBOX_PORT_GAME_SOURCES = [
     # not in this build (ark_mode.c without HALO_ARK: never on), so the
     # Xbox is Halo 1
     "titles.c", "ark_mode.c",
-    # (and the mode titles.c asks in a newer game: never on here either;
-    # skipped where the game has no such file)
+    # (and the mode titles.c asks in a newer game: never on here either)
     "halo2_mode.c",
     # whether a determinism check runs (player_control.c and the server ask
     # since the game's #3017): its empty answers here, the console having no
@@ -580,18 +581,23 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
                    _inline_export_wrapper(port, source, build_dir))
     # the game's C++, which the native builds replace (d3d8_gl.c): the frame
     # counter read out of the console's Direct3D device
-    for source in XBOX_GAME_CXX_SOURCES:
-        add_object(game / source, f"-fno-exceptions {game_cflags}", [semantics_header, prefix_header])
+    modules = port.manifest()
+
+    def unit(name: Any) -> Path:
+        """one of the game's units by its file name, wherever the manifest has
+        it (a path: third-party code, under the game's root)"""
+        return modules.find(name) if isinstance(name, str) else game / name
+
+    for source in modules.units("game-cxx"):
+        add_object(source, f"-fno-exceptions {game_cflags}", [semantics_header, prefix_header])
     # one pick-any copy of each header inline that units call through a
     # prototype (see the file)
-    add_object(game / PORT_LINUX_GAME / "msvc_comdat.c", f"-std=gnu89 {game_cflags}",
+    add_object(unit("msvc_comdat.c"), f"-std=gnu89 {game_cflags}",
                [semantics_header, prefix_header])
     # the native builds' game code the console plays the same (their netcode,
     # so it plays with them; PAL tags; frame interpolation), but not their
     # screens of the game list, which draw through their platform layer
     for name in XBOX_PORT_GAME_SOURCES:
-        if not (game / PORT_LINUX_GAME / name).is_file():
-            continue
         # (a Custom Edition map's converted vertices: port/xbox/src/xbox_ce_files.c)
         vertex_flags = ["-DXPhysicalAlloc=xbox_ce_vertex_alloc", "-DXPhysicalFree=xbox_ce_vertex_free"] \
             if name in ("ce_bsp.c", "ce_models.c") else []
@@ -606,13 +612,13 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
             vertex_flags = ["-Dmalloc=platform_ce_scratch_malloc", "-Drealloc=platform_ce_scratch_realloc",
                             "-Dfree=platform_ce_scratch_free"]
         cold = COLD_FLAGS if name in COLD_PORT_GAME_SOURCES else []
-        add_object(game / PORT_LINUX_GAME / name, " ".join(["-std=gnu89", game_cflags, *PORT_DATA_FLAGS, *vertex_flags, *cold]),
+        add_object(unit(name), " ".join(["-std=gnu89", game_cflags, *PORT_DATA_FLAGS, *vertex_flags, *cold]),
                    [semantics_header, prefix_header])
 
     # the map lists' names fitted to their boxes (menu_text_fit.c: C and the
     # runtime alone), which ui_widget.c calls under HALO_MAP_LIST
     for source in MENU_TEXT_SOURCES:
-        add_object(game / source, " ".join(["-std=gnu89", game_cflags, *PORT_DATA_FLAGS]),
+        add_object(unit(source), " ".join(["-std=gnu89", game_cflags, *PORT_DATA_FLAGS]),
                    [semantics_header, prefix_header])
 
     # the console's own game code: its Online Games screen, and the Delta
@@ -623,7 +629,7 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         version_flags = [f'-DHALO_VERSION=\\"{version()}\\"'] if source.name == "xbox_desktop_stubs.c" else []
         add_object(source, " ".join(["-std=gnu89", game_cflags, link_include, *PORT_DATA_FLAGS, *version_flags]),
                    [semantics_header, prefix_header])
-    add_object(game / CONSOLE_LINK_DIR / "console_link_panel.c",
+    add_object(unit("console_link_panel.c"),
                " ".join(["-std=gnu89", game_cflags, link_include, *PORT_DATA_FLAGS]), [semantics_header, prefix_header])
 
     # (the old switch files beside default.xbe, read only when asked for:
@@ -646,13 +652,13 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         add_object(source, " ".join([support_cflags, *PORT_DATA_FLAGS, *SUPPORT_CXX_FLAGS]))
     link_cflags = " ".join([*SUPPORT_FLAGS, *COLD_FLAGS, *PORT_DATA_FLAGS, "-std=gnu11", link_include,
                             f"-I{_quote(game / QRCODEGEN_DIR)}", f"-I{_quote(xdk / 'include')}"])
-    for source in (game / CONSOLE_LINK_DIR / "console_link.c", game / QRCODEGEN_DIR / "qrcodegen.c"):
-        add_object(source, link_cflags)
+    for source in ("console_link.c", QRCODEGEN_DIR / "qrcodegen.c"):
+        add_object(unit(source), link_cflags)
     reports_cflags = " ".join([*SUPPORT_FLAGS, *COLD_FLAGS, *PORT_DATA_FLAGS, "-std=gnu11", f"-iquote {_quote(game)}",
                                "-include", _quote(PORT_DIR / "include" / "xbox_c99.h"), f"-I{_quote(xdk / 'include')}"])
     for source in CONSOLE_REPORTS_SOURCES:
-        add_object(game / source, reports_cflags, [PORT_DIR / "include" / "xbox_c99.h"])
-    for kind, source in (("common", game / LINUX_SRC / "halo_linker_common.c"), ("bink", game / LINUX_SRC / "bink_null.c")):
+        add_object(unit(source), reports_cflags, [PORT_DIR / "include" / "xbox_c99.h"])
+    for kind, source in (("common", unit("halo_linker_common.c")), ("bink", unit("bink_null.c"))):
         generated = gen_dir / f"xbox_{source.name}"
         n.build(outputs=generated, rule="xbox_source", inputs=source, implicit=[TOOLS_DIR / "xbox_sources.py"],
                 variables={"kind": kind})
@@ -669,7 +675,7 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
                            f"-I{_quote(game / LINUX_SRC)}", f"-iquote {_quote(game / PORT_LINUX_INCLUDE)}",
                            f"-I{_quote(game / KCP_DIR)}", f"-I{_quote(game / MONOCYPHER_DIR)}", f"-I{_quote(xdk / 'include')}"])
     # (what the map families ask of a map's name and version, not its downloads)
-    add_object(game / LINUX_SRC / "map_archive.c",
+    add_object(unit("map_archive.c"),
                " ".join([*SUPPORT_FLAGS, *COLD_FLAGS, *PORT_DATA_FLAGS, players_flag, *ZLIB_DEFINES,
                          f"-include {_quote(PORT_DIR / 'include' / 'xbox_c99.h')}",
                          f"-iquote {_quote(game)}", f"-I{_quote(game / MONOCYPHER_DIR)}", f"-I{_quote(game / ZLIB_DIR)}",
@@ -682,9 +688,10 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         # (the store hears which build asks: "Warthog 0.8.1d")
         version_flags = [f'-DHALO_VERSION=\\"{version()}\\"'] if source.name == "http.c" else []
         add_object(source, " ".join([browser_cflags, *version_flags]), sorted((PORT_DIR / "browser").glob("*.h")))
-    for source in P2P_SOURCES:
+    for name in P2P_SOURCES:
+        source = unit(name)
         generated = gen_dir / "p2p" / source.name
-        n.build(outputs=generated, rule="xbox_source", inputs=game / source, implicit=[TOOLS_DIR / "xbox_sources.py"],
+        n.build(outputs=generated, rule="xbox_source", inputs=source, implicit=[TOOLS_DIR / "xbox_sources.py"],
                 variables={"kind": "copy"})
         add_object(generated, " ".join([p2p_cflags, *(COLD_FLAGS if source.name in COLD_SOURCES else [])]),
                    sorted((PORT_DIR / "p2p").glob("*.h")))
@@ -698,9 +705,10 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
                              "-DHALO_CONSOLE_PROFILE_ID", f'-DHALO_VERSION=\\"{version()}\\"', *console_https_flags(game),
                              f"-include {_quote(PORT_DIR / 'p2p' / 'xbox_stdio.h')}",
                              f"-idirafter {_quote(game / PORT_LINUX_INCLUDE)}"])
-    for source in DELTA_SOURCES:
+    for name in DELTA_SOURCES:
+        source = unit(name)
         generated = gen_dir / "p2p" / source.name
-        n.build(outputs=generated, rule="xbox_source", inputs=game / source, implicit=[TOOLS_DIR / "xbox_sources.py"],
+        n.build(outputs=generated, rule="xbox_source", inputs=source, implicit=[TOOLS_DIR / "xbox_sources.py"],
                 variables={"kind": "copy"})
         add_object(generated, delta_cflags, sorted((PORT_DIR / "p2p").glob("*.h")))
 
@@ -714,8 +722,8 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
                               f"-I{_quote(game / TOMLC17_DIR)}"])
     # (without the help text of the settings the Xbox doesn't write, about
     # 40 KB: tools/xbox_sources.py's config)
-    generated = gen_dir / "p2p" / CONFIG_SOURCE.name
-    n.build(outputs=generated, rule="xbox_source", inputs=game / CONFIG_SOURCE, implicit=[TOOLS_DIR / "xbox_sources.py"],
+    generated = gen_dir / "p2p" / CONFIG_SOURCE
+    n.build(outputs=generated, rule="xbox_source", inputs=unit(CONFIG_SOURCE), implicit=[TOOLS_DIR / "xbox_sources.py"],
             variables={"kind": "config"})
     add_object(generated, config_cflags, [*sorted((PORT_DIR / "p2p").glob("*.h")),
                                           PORT_DIR / "include" / "halo_xbox_features.h"])
