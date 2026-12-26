@@ -331,7 +331,7 @@ COOP_DEFINES = ["-DHALO_CONSOLE_NETWORK_COOP", "-DHALO_CONSOLE_COOP_PLAYERS=4", 
                 "-DHALO_CONSOLE_NO_COOP_ENEMIES", "-DHALO_CONSOLE_HOST_STATUS",
                 "-DHALO_CONSOLE_ONLINE_HOST_PLAYERS=8"]
 # the menus' map list filled by the port, with the map packs' maps
-# (port/linux/game/ui_map_list.c, map_packs.c), on the console too
+# (port/common/ui/game/ui_map_list.c, map_packs.c), on the console too
 MAP_LIST_DEFINES = ["-DHALO_MAP_LIST", "-DHALO_CUSTOM_EDITION", "-DHALO_CONSOLE_MAP_BROWSER",
                     # (the console capabilities Custom Edition maps use: halo_port_features.h)
                     "-DHALO_CONSOLE_CE_BITMAPS", "-DHALO_CONSOLE_CE_SHARED_TAG_CACHE",
