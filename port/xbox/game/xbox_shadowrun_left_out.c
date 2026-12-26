@@ -1,7 +1,7 @@
 /*
 XBOX_SHADOWRUN_LEFT_OUT.C
 
-The Shadowrun prototype's mode (the game's port/linux/game/shadowrun_*.c),
+The Shadowrun prototype's mode (the game's port/common/modes/shadowrun/game/shadowrun_*.c),
 which the console does not build: the shared game code asks it
 unconditionally, so it is answered here as the desktop's mode answers with
 its pack absent. The mode is never on, no Shadowrun map is opened, and the
