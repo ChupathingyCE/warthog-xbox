@@ -68,6 +68,10 @@ for players in 16 32; do
 	printf '#include "port/xbox/include/xbox_game_list.h"\nGAME_LIST_PATH\n' |
 		$CC -E -P -DHALO_CONSOLE_PLAYERS=$players -x c - | grep -qF "players=\" \"$players\"" ||
 		{ echo "game list path: no players=$players"; exit 1; }
+	# (and for the co-op games: without coop=1 the list sends none)
+	printf '#include "port/xbox/include/xbox_game_list.h"\nGAME_LIST_PATH\n' |
+		$CC -E -P -DHALO_CONSOLE_PLAYERS=$players -x c - | grep -qF "?coop=1&" ||
+		{ echo "game list path: no coop=1"; exit 1; }
 done
 $CC -std=c89 -pedantic -Wall -Wextra -Werror $SAN -iquote "$G" port/xbox/tests/network_game_layout_test.c \
 	$G/port/linux/game/network_game_layout.c -o "$OUT/network_game_layout_test"
