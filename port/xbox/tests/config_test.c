@@ -13,6 +13,10 @@ where "d:\config.toml" is a file's name: port/xbox/tests/run.sh.
                         names display.widescreen = "dashboard": it keeps it
     config_test wide_commented  one that left it commented out at
                         "dashboard": it follows the new default, "off"
+    config_test secure_named    a file that names console.bypass_security
+                        = false: it keeps it (internet play stays off)
+    config_test secure_commented    one from before the default was true,
+                        commented out at false: it follows the new default
     config_test keys    no file: every setting the new one has, set or
                         commented out at its default, is one the console
                         reads (warthog-xbox #193), and so are the two
@@ -121,6 +125,9 @@ int main(int argc, char **argv)
 	if (!strcmp(mode, "new"))
 	{
 		remove(CONFIG_FILE);
+		/* (internet play on by default since 0.9.3a: the build runs on
+		modded consoles only) */
+		expect(config_boolean("console.bypass_security") == 1, "console.bypass_security is not true");
 		expect(config_boolean("console.debug_geometry") == 0, "console.debug_geometry is not false");
 		expect(!strcmp(config_string("console.log_flush"), "buffered"), "console.log_flush is not buffered");
 		expect(!strcmp(config_string("console.join"), ""), "console.join is not empty");
@@ -136,7 +143,7 @@ int main(int argc, char **argv)
 		{
 			expect(strstr(text, "config_version = 2\n") != NULL, "no config_version");
 			expect(strstr(text, "\n[console]\n") != NULL, "no [console]");
-			expect(strstr(text, "# bypass_security = false\n") != NULL, "no bypass_security");
+			expect(strstr(text, "# bypass_security = true\n") != NULL, "no bypass_security");
 			expect(strstr(text, "# debug_geometry = false\n") != NULL, "no debug_geometry");
 			expect(strstr(text, "# log_flush = \"buffered\"\n") != NULL, "no log_flush");
 			expect(strstr(text, "# memory_class = \"auto\"\n") != NULL, "no memory_class");
@@ -199,12 +206,33 @@ int main(int argc, char **argv)
 		expect(!strcmp(config_string("display.widescreen"), named ? "dashboard" : "off"),
 			named ? "a named \"dashboard\" was not kept" : "a commented-out \"dashboard\" did not follow \"off\"");
 	}
+	else if (!strcmp(mode, "secure_named") || !strcmp(mode, "secure_commented"))
+	{
+		/* (a player who turned internet play off keeps it off; a file that
+		left the line commented out at the old default never chose it) */
+		int named = !strcmp(mode, "secure_named");
+		FILE *file = fopen(CONFIG_FILE, "wb");
+
+		if (!file)
+			return 1;
+		fputs("# The layout of this file, for the game: leave it.\nconfig_version = 2\n\n[console]\n", file);
+		fputs(named ? "bypass_security = false\n" : "# bypass_security = false\n", file);
+		fclose(file);
+		expect(config_boolean("console.bypass_security") == (named ? 0 : 1),
+			named ? "a named false was not kept" : "a commented-out false did not follow true");
+		if (named)
+		{
+			text = file_text();
+			expect(text && strstr(text, "\nbypass_security = false\n") != NULL, "the named false was taken out of the file");
+			free(text);
+		}
+	}
 	else if (!strcmp(mode, "keys"))
 	{
 		int count;
 
 		remove(CONFIG_FILE);
-		expect(config_boolean("console.bypass_security") == 0, "console.bypass_security is not false");
+		expect(config_boolean("console.bypass_security") == 1, "console.bypass_security is not true");
 		text = file_text();
 		expect(text != NULL, "no config.toml written");
 		count = text ? keys_checked(text) : -1;
@@ -221,7 +249,7 @@ int main(int argc, char **argv)
 	}
 	else
 	{
-		fprintf(stderr, "usage: config_test new|given|wide_named|wide_commented|keys\n");
+		fprintf(stderr, "usage: config_test new|given|wide_named|wide_commented|secure_named|secure_commented|keys\n");
 		return 2;
 	}
 	if (failures)

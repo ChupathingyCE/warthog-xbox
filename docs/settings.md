@@ -18,7 +18,7 @@ The game reads the file only when it starts.
 
 ```toml
 [console]
-bypass_security = true
+trace = true
 
 [display]
 frame_rate = 60
@@ -32,7 +32,7 @@ them. Put the same settings in `config.toml`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `bypass_security` | `false` | `true` starts the network in its open mode. Online Games, internet play and playing with PCs need it. `tools/xbox_package.py` writes `true`. `false` keeps System Link with other Xboxes only. |
+| `bypass_security` | `true` | Starts the network in XNet's open mode, which internet play, Online Games and playing with PCs need. It runs on a modded console only, as the whole build does, so it's on by default. `false` keeps System Link's security, with other Xboxes only, and turns internet play off. |
 | `game_list_server` | `""` | Where to get the game list if the console's DNS can't find it. A host name or an address, with `:port` if needed. |
 | `join` | `""` | For testing joins. A host's LAN address joins it from System Link. An invite (`halo://join/...`) joins it with **Y** in Online Games. |
 | `trace` | `false` | `true` adds the network's steps to `debug.txt`. Use it when a join fails. Other machines show only as tags, never by their addresses. |

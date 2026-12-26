@@ -64,7 +64,8 @@ void xbox_config_startup(void)
 		config_set(old_switches[index].setting, "true");
 	}
 #endif
-	/* internet play reaches the internet only when XNet starts open */
+	/* internet play reaches the internet only when XNet starts open: on by
+	default, so this is a file that names console.bypass_security = false */
 	if (!config_boolean("console.bypass_security"))
 		config_set("network.online", "false");
 }

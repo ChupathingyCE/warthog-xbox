@@ -57,12 +57,14 @@ The first time:
    you have `E:\Games\Warthog\maps\ui.map` and the rest.
 4. Start `default.xbe` from your dashboard.
 
-The `config.toml` in the download already has the two lines Online Games
-and playing with PCs need:
+Internet play is on by default: Online Games, hosting online and playing
+with PCs work without editing `config.toml`. It uses XNet's open mode
+(`console.bypass_security`), which only a modded console runs, as it does
+the rest of this build. To keep to System Link between Xboxes, turn it off:
 
 ```toml
 [console]
-bypass_security = true
+bypass_security = false
 ```
 
 To update, keep a copy of your old `default.xbe`, then replace it with the
@@ -109,18 +111,19 @@ for you, `config.toml` included (see "Building it yourself").
 
 - **No movies.** The intro and other Bink videos are skipped.
 - **The loading screen doesn't animate.**
-- **Hosting online is new.** With `console.bypass_security = true`, a
+- **Hosting online is new.** With internet play on (the default), a
   multiplayer game you host from System Link is also listed online, so
   players can join it from Online Games. A listed game takes 8 players at
   most (the host and 7). `network.list_hosted_games = false` keeps your
   games off the list and at 16 players, for System Link alone. While you
   wait for players, the lobby says whether the game is listed, or why it's
-  System Link only. The console has no UPnP, so players behind strict
-  routers may not reach it. It still needs testing on a console.
+  System Link only. The console has no UPnP, and needs none: it reaches
+  players by hole punching, with no relay, so two players who are both
+  behind strict routers may not reach each other. It still needs testing on a console.
 - **Network co-op is new and capped at 4 players.** Host it from
   Multiplayer > ONLINE CO-OP, or join a co-op game from System Link or
   ONLINE GAMES. The console hosts 4 players at most, and leaves a co-op game
-  that grows past 4. With `console.bypass_security = true` a co-op game you
+  that grows past 4. With internet play on (the default) a co-op game you
   host is also listed online, so players can join it from Online Games;
   `network.list_hosted_games = false` keeps it off the list. While you wait
   for players, the lobby says whether it's listed, or why it's System Link
@@ -146,8 +149,9 @@ for you, `config.toml` included (see "Building it yourself").
 
 - **The game doesn't reach the menus.** Check that the `maps` folder, with
   `ui.map` in it, is next to `default.xbe`. Then send `debug.txt` (below).
-- **Online Games says "Online play needs console.bypass_security."** Add
-  `bypass_security = true` under `[console]` in `config.toml`.
+- **Online Games says "Online play needs console.bypass_security."** Your
+  `config.toml` turns internet play off with `bypass_security = false`
+  under `[console]`. Set it to `true`, or remove the line.
 - **"Could not reach the game list."** Check the dashboard's network
   settings. If your DNS can't find the list, set `console.game_list_server`
   ([docs/settings.md](docs/settings.md)).
@@ -184,7 +188,7 @@ computer before you copy the folder.
 
 ```toml
 [console]
-bypass_security = true
+trace = true
 
 [display]
 frame_rate = 60
@@ -194,7 +198,7 @@ The ones players use most:
 
 | Setting | What it does |
 | --- | --- |
-| `console.bypass_security` | `true` is needed for Online Games and playing with PCs. |
+| `console.bypass_security` | `true`, the default, turns internet play on: Online Games, hosting online and playing with PCs. It needs a modded console, as the whole build does. `false` keeps to System Link between Xboxes. |
 | `display.widescreen` | `"off"`, the default, keeps the 4:3 picture, as the original game did. `"dashboard"` turns widescreen on when the dashboard has Widescreen set. |
 | `display.frame_rate` | `60` turns the view every frame. `30`, the default, draws as the original game did. |
 | `display.flicker_filter` | From 0 to 5. Lower is sharper on a 480i TV, with more flicker. The default is 5. |

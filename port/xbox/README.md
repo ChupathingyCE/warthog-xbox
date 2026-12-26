@@ -289,7 +289,10 @@ waits on it. Multiplayer's ONLINE GAMES shows it (`game/xbox_browser_screen.c`).
   the host's sockets.
 
 XNet speaks only to other consoles unless it starts insecure, so the list,
-like play with the PCs, needs `console.bypass_security = true`.
+like play with the PCs, needs `console.bypass_security = true`. That is the
+default: the open mode runs only on a modded console, and so does the whole
+build. `false` in `config.toml` turns internet play off
+(`src/xbox_config.c` then sets `network.online` to false).
 
 ## config.toml
 
@@ -302,7 +305,9 @@ its default, each with its help; a setting is chosen by taking out its
 `# ` and changing the value. The file is read when the game starts.
 `src/xbox_config.c` is the console's side (`xbox_config.h`), and
 `tools/xbox_package.py` writes the file with `console.bypass_security`
-(and `console.game_list_server` with `--game-list-server`).
+(`true`, the default, so the line is only there to be easy to find, or
+`false` with `--secure`) and `console.game_list_server` with
+`--game-list-server`.
 
 Every setting the console reads, with its default, is in
 [docs/settings.md](../../docs/settings.md). This section covers how the
@@ -537,7 +542,7 @@ alone takes 16. Known:
   the invite in `console.join`), through the desktop builds' tunnel
   (`port/linux/src/p2p*.c`, built as they are; `src/xbox_p2p.c` and
   `src/xbox_winsock_hooks.c` are its platform), with
-  `console.bypass_security`. On a LAN it finds a PC host in System Link, or joins the host
+  `console.bypass_security` (on by default). On a LAN it finds a PC host in System Link, or joins the host
   whose IPv4 address is in `console.join` (`src/xbox_direct_join.c`). It
   does not yet host the PCs, and its object array (2,048) is the Xbox's:
   `debug.txt` logs how high a PC host's object indices go ("cross-play:"
