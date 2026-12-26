@@ -24,10 +24,13 @@ would leave as soon as it joined */
 #ifdef HALO_CONSOLE_PLAYERS
 #define GAME_LIST_STRING_OF(x) #x
 #define GAME_LIST_STRING(x) GAME_LIST_STRING_OF(x)
-#define GAME_LIST_PATH "/v1/console/games?packs=1&players=" GAME_LIST_STRING(HALO_CONSOLE_PLAYERS)
+#define GAME_LIST_PATH "/v1/console/games?coop=1&packs=1&players=" GAME_LIST_STRING(HALO_CONSOLE_PLAYERS)
 #else
-#define GAME_LIST_PATH "/v1/console/games?packs=1"
+#define GAME_LIST_PATH "/v1/console/games?coop=1&packs=1"
 #endif
+/* (coop=1: this build joins network co-op games, so the list sends the
+co-op games on the Xbox's own campaign levels too, as it does for the 360
+and the Wii U; a request without it gets no co-op games at all) */
 /* (packs=1: this build plays Xbox map packs' maps, <file>@<pack> in
 maps_<pack>, so the list sends their games too, each with its map's name
 and its pack's tag in the line's 14th and 15th fields; a build before map
