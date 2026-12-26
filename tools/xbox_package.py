@@ -7,8 +7,8 @@ writes OUT/default.xbe (build/xbox/default.xbe, from `ninja xbox`) and
 OUT/maps with the maps folder's *.map and loading.tga, hard-linked where the
 two folders share a disk (copied where they don't), and OUT/config.toml
 with console.bypass_security = true (XNet's insecure mode, which the
-internet and the PCs need: the README's "Cross-play"; --secure writes
-false). With --game-list-server HOST[:PORT], console.game_list_server names
+internet and the PCs need: the README's "Cross-play"; the game's default
+too, so the line is only there to be easy to find; --secure writes false). With --game-list-server HOST[:PORT], console.game_list_server names
 the game list's server for when warthog.milenko.org does not resolve. An
 OUT/config.toml already there keeps its other lines; the game adds every
 other setting, at its default, when it starts. The old switch files there

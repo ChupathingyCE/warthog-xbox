@@ -20,7 +20,8 @@ Discord) described the addressing that lets Kai pass a console's traffic:
 3. Start the game. `debug.txt` says whether the console's address is Kai's.
 
 Kai is for System Link between consoles. Online Games and play with PCs
-use the internet play tunnel instead, with `console.bypass_security = true`.
+use the internet play tunnel instead, with `console.bypass_security = true`
+(the default).
 
 Warthog speaks the PC builds' network version, so it doesn't find retail
 Halo's System Link games.

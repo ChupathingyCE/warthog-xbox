@@ -156,8 +156,9 @@ python3 tools/xbox_package.py --maps /path/to/your/maps --out ~/Downloads/Wartho
 This lays out one folder for the console's hard disk: `default.xbe`, your
 own `maps/` (`*.map` and `loading.tga`, from your own disc; hard links
 where it can, so they take no more space) and a `config.toml` with
-`bypass_security = true`, which online play and play with the PC builds
-need. `--secure` writes `false`, for System Link between consoles only.
+`bypass_security = true`. That is the game's default too, so the line is
+only there to be easy to find. `--secure` writes `false`, for System Link
+between consoles only.
 `--game-list-server HOST[:PORT]` writes `game_list_server`, for a console
 whose DNS can't find the list's host. A `config.toml` already in the folder
 keeps its other settings; the game adds the rest when it starts. The folder is for your own console:
