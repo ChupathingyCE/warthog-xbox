@@ -97,7 +97,9 @@ jobs:
       GAME: ${{ needs.check.outputs.game }}
       LAST_CONSOLE: ${{ needs.check.outputs.last_console }}
       LAST_GAME: ${{ needs.check.outputs.last_game }}
-      ZIP: chupathingy-xbox-nightly.zip
+      # (not ZIP: Info-ZIP's zip reads $ZIP as options, so the name would
+      # become the archive it writes, in the package's folder)
+      NIGHTLY_ZIP: chupathingy-xbox-nightly.zip
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -116,9 +118,9 @@ jobs:
             echo "::error::a maps folder is in the package; game files are never released"
             exit 1
           fi
-          (cd "$folder" && zip -qr "$GITHUB_WORKSPACE/release/$ZIP" Warthog)
-          (cd release && sha256sum "$ZIP" > "$ZIP.sha256")
-          cat "release/$ZIP.sha256"
+          (cd "$folder" && zip -qr "$GITHUB_WORKSPACE/release/$NIGHTLY_ZIP" Warthog)
+          (cd release && sha256sum "$NIGHTLY_ZIP" > "$NIGHTLY_ZIP.sha256")
+          cat "release/$NIGHTLY_ZIP.sha256"
 
       - name: Notes
         run: |
@@ -150,7 +152,7 @@ jobs:
             echo "Game, since the last nightly:"
             list "$GAME_REPO" "$LAST_GAME" "$GAME"
             echo
-            echo "SHA-256: $(cut -d' ' -f1 "release/$ZIP.sha256")"
+            echo "SHA-256: $(cut -d' ' -f1 "release/$NIGHTLY_ZIP.sha256")"
           } > notes.md
 
       # one rolling release: the old one (and its tag) goes, the new one
@@ -161,5 +163,5 @@ jobs:
           if gh release view nightly > /dev/null 2>&1; then
             gh release delete nightly --cleanup-tag --yes
           fi
-          gh release create nightly "release/$ZIP" "release/$ZIP.sha256" \
+          gh release create nightly "release/$NIGHTLY_ZIP" "release/$NIGHTLY_ZIP.sha256" \
             --target "$CONSOLE" --prerelease --title "Xbox nightly (game $short)" --notes-file notes.md
