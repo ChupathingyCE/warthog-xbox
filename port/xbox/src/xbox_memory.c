@@ -300,6 +300,44 @@ extern const char xbox_build_stamp[];
 void error_log_flush(void);
 char const *error_log_path(void);
 
+/* The messages ask for "D:\\debug.txt", which is where the log is when the
+game runs from the hard disk. Run from a disc, D: is read-only and the log is
+in the title's own folder (errors.c), so the box names that instead: the
+path a player finds it at over FTP, with the title's ID from the XBE's
+certificate (the kernel keeps the header at the image's base). */
+static void message_name_log(wchar_t *text, size_t room)
+{
+	static const wchar_t asked[] = L"D:\\debug.txt";
+	const size_t asked_length = sizeof(asked) / sizeof(asked[0]) - 1;
+	const char *path = error_log_path();
+	static const wchar_t folder[] = L"E:\\TDATA\\";
+	const size_t folder_length = sizeof(folder) / sizeof(folder[0]) - 1;
+	unsigned long title = *(unsigned long const *)(*(unsigned long const *)0x00010118UL + 8);
+	wchar_t named[40];
+	size_t named_length, length, at;
+	int digit;
+
+	if (path[0] != 't' && path[0] != 'T')
+		return;
+	memcpy(named, folder, folder_length * sizeof(wchar_t));
+	for (digit = 0; digit < 8; digit++)
+		named[folder_length + digit] = L"0123456789abcdef"[(title >> (28 - 4 * digit)) & 15];
+	/* (the asked path's "\debug.txt" stays: only "D:" is replaced) */
+	named_length = folder_length + 8;
+	length = wcslen(text);
+	for (at = 0; at + asked_length <= length; at++)
+	{
+		if (memcmp(text + at, asked, asked_length * sizeof(wchar_t)))
+			continue;
+		if (length - 2 + named_length > room)
+			return;
+		memmove(text + at + named_length, text + at + 2, (length - at - 2 + 1) * sizeof(wchar_t));
+		memcpy(text + at, named, named_length * sizeof(wchar_t));
+		length += named_length - 2;
+		at += named_length;
+	}
+}
+
 void xbox_boot_log(const char *format, ...)
 {
 	char text[512];
@@ -1022,20 +1060,21 @@ void xbox_memory_update(void)
 		return;
 	memory.message_shown = 1;
 	/* (one box: the game shows one deferred error at a time) */
-	if (memory.message && memory.warning)
 	{
 		static wchar_t both[512];
 
 		const size_t room = sizeof(both) / sizeof(both[0]) - 1;
 
 		both[room] = 0;
-		wcsncpy(both, memory.message, room);
-		wcsncat(both, L"\r\n", room - wcslen(both));
-		wcsncat(both, memory.warning, room - wcslen(both));
+		wcsncpy(both, memory.message ? memory.message : memory.warning, room);
+		if (memory.message && memory.warning)
+		{
+			wcsncat(both, L"\r\n", room - wcslen(both));
+			wcsncat(both, memory.warning, room - wcslen(both));
+		}
+		message_name_log(both, room);
 		display_error_text_deferred(both, -1);
-		return;
 	}
-	display_error_text_deferred(memory.message ? memory.message : memory.warning, -1);
 }
 
 void xbox_boot_warning(const wchar_t *text)
