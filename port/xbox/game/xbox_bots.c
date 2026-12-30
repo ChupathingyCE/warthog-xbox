@@ -4,10 +4,12 @@ XBOX_BOTS.C
 The multiplayer bots on a host (--xbox-bots: the game's mpbots, port/common/
 modes/mpbots/game, and its map navigation, port/linux/game/ai_nav.c, as the
 desktop builds play them), in XBE sections the console loads only while it
-hosts a game with bots (include/bots/xbox_bots_section.h). A stock 64 MB
-console keeps every byte it had at the main menu and when it joins; one
-that hosts with mpbots.count above 0 takes the bots' code and tables while
-the game lasts, and gives them back when it ends.
+hosts a game with bots (include/bots/xbox_bots_section.h). Only a console
+of 128 MB or more takes them: one that hosts with mpbots.count above 0 takes
+the bots' code and tables while the game lasts, and gives them back when it
+ends. A stock 64 MB console never loads them (no room for the map's
+navigation with a 32 player build): its host's lobby says so in a box, and
+the game is played without bots.
 
 The searches for the bots' paths run in the tick (include/bots/pthread.h:
 no helper thread), as the desktop's do with HALO_MPBOT_THREAD=0.
@@ -68,6 +70,11 @@ console of a 32 player build has about 800 KB at the menus: not enough */
 #define XBOX_BOTS_HEADROOM (1024UL * 1024UL)
 
 unsigned long xbox_memory_free(void);
+int xbox_memory_class(void);
+void display_error_text_deferred(wchar_t const *text, short local_player_index);
+
+/* (xbox_memory.h's 128 MB class) */
+#define XBOX_BOTS_MEMORY_CLASS 128
 
 static char const *const xbox_bots_section_names[] = { "XBOTS", "XBOTSB" };
 
@@ -102,6 +109,13 @@ static boolean xbox_bots_load(void)
 	unsigned long needed = XBOX_BOTS_HEADROOM, free_now = xbox_memory_free();
 	long index;
 
+	if (xbox_memory_class() < XBOX_BOTS_MEMORY_CLASS)
+	{
+		/* (once for each game hosted: xbox_bots.failed) */
+		platform_log("bots: a %d MB console: bots need 128 MB, none in this game", xbox_memory_class());
+		display_error_text_deferred(L"Bots need a 128 MB console.", -1);
+		return FALSE;
+	}
 	for (index = 0; index < NUMBEROF(xbox_bots_section_names); index++)
 	{
 		unsigned char const *section = xbox_bots_section_header(xbox_bots_section_names[index]);
