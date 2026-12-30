@@ -330,6 +330,16 @@ XBOX_PORT_GAME_SOURCES = [
 COOP_DEFINES = ["-DHALO_CONSOLE_NETWORK_COOP", "-DHALO_CONSOLE_COOP_PLAYERS=4", "-DHALO_CONSOLE_COOP_HEAP",
                 "-DHALO_CONSOLE_NO_COOP_ENEMIES", "-DHALO_CONSOLE_HOST_STATUS",
                 "-DHALO_CONSOLE_ONLINE_HOST_PLAYERS=8"]
+# the multiplayer bots, on a host (--xbox-bots): the game's mpbots, as the
+# desktop builds play them, and the map navigation they search over, in XBE
+# sections of their own loaded only while a host has bots
+# (include/bots/xbox_bots_section.h, game/xbox_bots.c)
+BOTS_DEFINES = ["-DHALO_MPBOTS=1", "-DHALO_AI_NAV=1", "-DHALO_CONSOLE_MPBOTS"]
+BOTS_SOURCES = ["mpbots.c", "mpbots_lobby.c", "mpbots_roles.c", "mpbots_routes.c", "mpbots_squads.c",
+                "mpbots_vantage.c", "ai_nav.c"]
+# (their constants and data in the code's section: one section with the
+# file's bytes, XBOTS, and one of zeros, XBOTSB)
+BOTS_LINK_FLAGS = ["/merge:XBOTSR=XBOTS", "/merge:XBOTSD=XBOTS"]
 # the menus' map list filled by the port, with the map packs' maps
 # (port/common/ui/game/ui_map_list.c, map_packs.c), on the console too
 MAP_LIST_DEFINES = ["-DHALO_MAP_LIST", "-DHALO_CUSTOM_EDITION", "-DHALO_CONSOLE_MAP_BROWSER",
@@ -368,6 +378,12 @@ def add_arguments(parser: Any) -> None:
         action="store_true",
         help="build the game's menu, script, cache, tag and text code -Os for a 56 KB smaller XBE; "
              "frame time not yet measured (port/xbox/build.py, COLD_GAME_DIRS)",
+    )
+    parser.add_argument(
+        "--xbox-bots",
+        action="store_true",
+        help="the multiplayer bots on a host (the game's mpbots and its map navigation, ai_nav: "
+             "port/xbox/README.md, Bots), in a section of the XBE loaded only while a game hosted here has bots",
     )
     parser.add_argument(
         "--xbox-old-flag-files",
@@ -485,6 +501,17 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         depfile="$out.d",
         deps="gcc",
     )
+    # the bots' units, their sections named again for the XBE sections of
+    # their own (include/bots/xbox_bots_section.h)
+    n.rule(
+        name="xbox_cc_bots",
+        command=f"$xbox_cc -MD -MF $out.d $cflags -c $in -o $out && $python "
+                f"{_quote(TOOLS_DIR / 'xbox_rename_sections.py')} $out .text=XBOTS .rdata=XBOTSR .data=XBOTSD "
+                ".bss=XBOTSB",
+        description="XBOX CC $out",
+        depfile="$out.d",
+        deps="gcc",
+    )
     n.rule(
         name="xbox_lld",
         # (tools/zero_urw.py: the SDK libraries' uninitialized data, which lld fills)
@@ -496,7 +523,7 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     n.rule(
         name="xbox_cxbe",
         command=f"{_quote(cxbe)} -MODE:RETAIL -TITLE:\"Warthog\" -LIMIT64MB:no "
-                + " ".join(_cxbe_certificate_flags(cxbe, PORT_DIR)) + " -OUT:$out $in",
+                + " ".join(_cxbe_certificate_flags(cxbe, PORT_DIR)) + " -OUT:$out $in$bots",
         description="XBOX XBE $out",
     )
     n.rule(
@@ -540,11 +567,12 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     # game is checked out
     file_names = f"-fno-file-reproducible -fmacro-prefix-map={_quote(game.as_posix() + '/')}=" if game != Path(".") else ""
 
-    def add_object(source: Path, cflags: str, implicit: List[Path] = (), compiled: Optional[Path] = None) -> None:
+    def add_object(source: Path, cflags: str, implicit: List[Path] = (), compiled: Optional[Path] = None,
+                   rule: str = "xbox_cc") -> None:
         obj = obj_dir / source.relative_to(build_dir) if build_dir in source.parents else port.output_path(obj_dir, source)
         obj = obj.with_suffix(obj.suffix + ".obj")
         objects.append(obj)
-        n.build(outputs=obj, rule="xbox_cc", inputs=compiled or source,
+        n.build(outputs=obj, rule=rule, inputs=compiled or source,
                 implicit=[*implicit, *([source] if compiled and compiled != source else [])],
                 variables={"cflags": f"{cflags} {file_names}".rstrip()})
 
@@ -560,6 +588,7 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         *defines,
         *MAP_LIST_DEFINES,
         *COOP_DEFINES,
+        *(BOTS_DEFINES if getattr(sln.args, "xbox_bots", False) else []),
         f"-include {_quote(prefix_header)}", f"-include {_quote(semantics_header)}", f"-iquote {_quote(game)}",
         port.game_defines_and_includes(config, _quote), f"-idirafter {_quote(game / XDK_INCLUDE)}",
         f"-idirafter {_quote(xdk / 'include')}",
@@ -599,7 +628,7 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     # the native builds' game code the console plays the same (their netcode,
     # so it plays with them; PAL tags; frame interpolation), but not their
     # screens of the game list, which draw through their platform layer
-    for name in XBOX_PORT_GAME_SOURCES:
+    for name in [*XBOX_PORT_GAME_SOURCES, *(BOTS_SOURCES if getattr(sln.args, "xbox_bots", False) else [])]:
         # (a Custom Edition map's converted vertices: port/xbox/src/xbox_ce_files.c)
         vertex_flags = ["-DXPhysicalAlloc=xbox_ce_vertex_alloc", "-DXPhysicalFree=xbox_ce_vertex_free"] \
             if name in ("ce_bsp.c", "ce_models.c") else []
@@ -614,8 +643,13 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
             vertex_flags = ["-Dmalloc=platform_ce_scratch_malloc", "-Drealloc=platform_ce_scratch_realloc",
                             "-Dfree=platform_ce_scratch_free"]
         cold = COLD_FLAGS if name in COLD_PORT_GAME_SOURCES else []
+        # (the bots' threads, include/bots/pthread.h; each variable in a section
+        # of its own, so that what nothing uses is left out of theirs)
+        if name in BOTS_SOURCES:
+            vertex_flags = ["-fno-common", f"-I{_quote(PORT_DIR / 'include' / 'bots')}", "-include",
+                            _quote(PORT_DIR / "include" / "bots" / "xbox_bots_section.h")]
         add_object(unit(name), " ".join(["-std=gnu89", game_cflags, *PORT_DATA_FLAGS, *vertex_flags, *cold]),
-                   [semantics_header, prefix_header])
+                   [semantics_header, prefix_header], rule="xbox_cc_bots" if name in BOTS_SOURCES else "xbox_cc")
 
     # the map lists' names fitted to their boxes (menu_text_fit.c: C and the
     # runtime alone), which ui_widget.c calls under HALO_MAP_LIST
@@ -719,7 +753,9 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     # (with what the console leaves out, include/halo_xbox_features.h, whose
     # settings leave its table too, and whether the developer tools are in)
     debug_tools_flags = [define for define in defines if define == "-DHALO_CONSOLE_DEBUG_TOOLS"]
-    config_cflags = " ".join([p2p_cflags, *COLD_FLAGS, "-DHALO_XBOX_CONSOLE", *debug_tools_flags,
+    # (and the bots' settings in a build with them)
+    bots_config_flags = ["-DHALO_MPBOTS=1"] if getattr(sln.args, "xbox_bots", False) else []
+    config_cflags = " ".join([p2p_cflags, *COLD_FLAGS, "-DHALO_XBOX_CONSOLE", *debug_tools_flags, *bots_config_flags,
                               f"-include {_quote(PORT_DIR / 'include' / 'halo_xbox_features.h')}",
                               f"-I{_quote(game / TOMLC17_DIR)}"])
     # (without the help text of the settings the Xbox doesn't write, about
@@ -743,6 +779,13 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
     for source in console_https_sources():
         add_object(game / source, https_cflags, [PORT_DIR / "include" / "xbox_c99.h"])
 
+    # (the bots' units last: an inline function another unit has too is
+    # taken from that one, outside the bots' sections, which
+    # tools/xbox_bots_sections.py checks)
+    bots = getattr(sln.args, "xbox_bots", False)
+    if bots:
+        objects = [obj for obj in objects if obj.name[:-len(".c.obj")] + ".c" not in BOTS_SOURCES] + \
+            [obj for obj in objects if obj.name[:-len(".c.obj")] + ".c" in BOTS_SOURCES]
     n.build(
         outputs=exe,
         rule="xbox_lld",
@@ -750,12 +793,16 @@ def generate(n: Writer, sln: Any, port: ConsolePort) -> None:
         implicit=[d3d8],
         implicit_outputs=[build_dir / "halo.map"],
         variables={
-            "ldflags": " ".join([*LINK_FLAGS, *ALTERNATE_NAMES, f"/libpath:{_quote(xdk / 'lib')}"]),
+            "ldflags": " ".join([*LINK_FLAGS, *(BOTS_LINK_FLAGS if bots else []), *ALTERNATE_NAMES,
+                                 f"/libpath:{_quote(xdk / 'lib')}"]),
             "map": _quote(build_dir / "halo.map"),
             "libs": " ".join([_quote(d3d8), *LIBRARIES]),
         },
     )
     n.build(outputs=xbe, rule="xbox_cxbe", inputs=exe,
-            implicit=[cxbe, PORT_DIR / "art" / "TitleImage.xbx", PORT_DIR / "art" / "SaveImage.xbx"])
+            implicit=[cxbe, PORT_DIR / "art" / "TitleImage.xbx", PORT_DIR / "art" / "SaveImage.xbx",
+                      *([TOOLS_DIR / "xbox_bots_sections.py"] if bots else [])],
+            variables={"bots": f" && $python {_quote(TOOLS_DIR / 'xbox_bots_sections.py')} {_quote(xbe)} "
+                               f"{_quote(build_dir / 'halo.map')}" if bots else ""})
     n.build(outputs="xbox", rule="phony", inputs=xbe)
     n.newline()

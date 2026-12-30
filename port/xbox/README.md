@@ -496,6 +496,33 @@ console's build; a console command or script that reaches one prints
 counted and timed every collision test for one of those displays, counts
 nothing without them.
 
+## Bots
+
+A build configured with `--xbox-bots` has the game's multiplayer bots
+(`port/common/modes/mpbots/game`, and the map navigation they search over,
+`port/linux/game/ai_nav.c`) for a host: `mpbots.count` in `config.toml`
+(0 to 15) adds them to a split screen or system link game the console
+hosts, as on the desktop. A console that joins a game sees bots as
+ordinary players; nothing on the wire changes.
+
+The bots take no memory until a host needs them. Their code, constants and
+tables are in two XBE sections of their own, `XBOTS` (188 KB) and `XBOTSB`
+(192 KB of zeros), that the console doesn't load at boot
+(`tools/xbox_rename_sections.py` names their units' sections,
+`tools/xbox_bots_sections.py` clears the sections' preload flag after cxbe
+and checks that only the bots' own code is in them). `game/xbox_bots.c`
+loads them with the kernel's `XeLoadSection` when the console hosts a
+game and `mpbots.count` is above 0, if it has the room (the sections and
+1 MB more free, for the path search and the map's navigation), and lets
+them go with `XeUnloadSection` when no game is hosted or played. A stock
+64 MB console of a 32 player build hasn't the room: it hosts without bots
+and `debug.txt` says so. A 128 MB console has. The game's five calls
+into the bots go through it and do nothing while the sections are out. The
+rest of the build grows by about 4 KB.
+
+The bots' path searches run in the tick: the console makes no helper
+thread (`include/bots/pthread.h`).
+
 ## XLink Kai
 
 At the start `debug.txt` says whether the console's address is XLink
