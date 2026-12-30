@@ -436,6 +436,11 @@ port you'd like to support, ask them: they may not be part of our community.
 - vsod99: the xemu development loop and the memory probe behind the
   cross-play plan.
 
+### Thanks
+
+- Llama Juice (AnthonyChester3D): the texture cache borrowing the tag space
+  an Xbox map leaves free, based on Halo 1 Unlimited (CC0).
+
 ## Links
 
 - The game: [ChupathingyCE/chupathingyce](https://github.com/ChupathingyCE/chupathingyce)

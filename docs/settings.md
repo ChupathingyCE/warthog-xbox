@@ -73,7 +73,7 @@ yourself wins over the preset.
 | `tuning.shadow_pixels` | `30` | How big an object must look, in pixels across, to cast a shadow, from 30 to 400. 30 is the original game's. Higher keeps only near shadows. |
 | `tuning.object_cull_pixels` | `0` | Leaves out objects that look smaller than this many pixels, from 0 to 16. Never players, AI, vehicles, shots or grenades. Online only debris: never weapons, equipment or cover. |
 | `tuning.particle_thinning` | `1` | Draws one in this many of the loose particles (sparks, debris, dust), from 1 to 4. Online it does nothing on this console, which never has more than 1024. |
-| `tuning.texture_cache` | `"auto"` | The texture cache's size in MB, like `"20"`, or `"auto"` for the console's own. It's held between 19 MB and what memory has room for. Read at start. |
+| `tuning.texture_cache` | `"auto"` | The texture cache's size in MB, like `"20"`, or `"auto"` for the console's own. It's held between 19 MB and what memory has room for. Read at start. While an Xbox map is loaded, the tag space it leaves free is lent to the cache too (14 MB more on Blood Gulch); Custom Edition maps never lend it. |
 
 `debug.txt` says what every knob was at start (`tuning: at=boot`) and at
 each map (`tuning: at=map`), and every 10 seconds of play what they left
